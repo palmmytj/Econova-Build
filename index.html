@@ -73,6 +73,8 @@ aside section{margin-bottom:18px}
 .lib h4{font-size:13px;margin:12px 0 4px;color:var(--mut)}
 .lib button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin-bottom:4px}
 .lib i{width:14px;height:14px;border-radius:3px;border:1px solid #0003;flex:none}
+#gate{position:fixed;inset:0;background:#e4ebe8;display:grid;place-items:center;padding:16px;z-index:20;overflow:auto}#gate[hidden]{display:none}
+#gate form,#gate .gw{background:#fff;border-radius:12px;padding:24px;width:min(380px,100%);display:grid;gap:12px}#gate img{height:52px;justify-self:center}#gate h1{font-size:20px;text-align:center}#gate p{text-align:center}#gate .err:empty{display:none}#gate [hidden]{display:none}
 #mod{position:fixed;inset:0;background:#04140dbb;display:grid;place-items:center;padding:16px;z-index:10}
 #modB{background:#fff;border-radius:12px;padding:18px;width:min(860px,100%);max-height:88vh;overflow:auto}
 #modB.sm{width:min(400px,100%)}
@@ -105,6 +107,8 @@ td.n{text-align:right;white-space:nowrap}
 </style>
 </head>
 <body>
+<div id="gate"><p id="gw" class="note">กำลังตรวจสิทธิ์…</p><form id="gf" hidden><img src="logo.png" alt="ECO NOVA Engineering"><h1>ECO NOVA Build</h1><p class="note">ใช้ชื่อผู้ใช้และรหัสผ่านเดียวกับระบบเบิกน้ำมันและ Airflow</p>
+<label>ชื่อผู้ใช้หรืออีเมล<input id="gu" autocomplete="username" autocapitalize="none" required></label><label>รหัสผ่าน<input id="gp" type="password" autocomplete="current-password" required></label><p class="err" id="ge" role="alert"></p><button class="pri" id="gb">เข้าสู่ระบบ</button><p class="note">ยังไม่มีบัญชีหรือลืมรหัสผ่าน ติดต่อผู้ดูแลระบบ</p></form></div>
 <header>
   <img src="logo.png" alt="ECO NOVA Engineering"><h1>Build</h1>
   <input id="pName" aria-label="ชื่อโปรเจกต์">
@@ -138,13 +142,13 @@ td.n{text-align:right;white-space:nowrap}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="lib.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="light.js?v=5"></script>
-<script src="mep.js?v=5"></script>
-<script src="report.js?v=5"></script>
-<script src="io.js?v=5"></script>
-<script src="agent.js?v=5"></script>
+<script src="lib.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script src="light.js?v=6"></script>
+<script src="mep.js?v=6"></script>
+<script src="report.js?v=6"></script>
+<script src="io.js?v=6"></script>
+<script src="agent.js?v=6"></script>
 <script>
 {
 const $=i=>document.getElementById(i),BE=window.BE,esc=BE.esc,fmt=BE.fmt,toast=BE.toast;
@@ -173,11 +177,14 @@ const leave=()=>!dirty()||confirm('งานปัจจุบันยังไ
 $('bNew').onclick=()=>{modal(`<h2>สร้างโปรเจกต์ใหม่</h2><div class="tp">${[['blank','เปล่า','กำหนดขนาดเอง'],['house','บ้าน','ชั้นเดียว 2 ห้องนอน'],['factory','โรงงาน','40 × 24 ม. สูง 9 ม.'],['clean','คลีนรูม','ISO 7 + Gowning'],['rhenus','คลังสินค้า DG','52.5 × 18 ม. สูง 10 ม.']].map(([k,n,d])=>`<button data-t="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div><p class="note">เทมเพลตเป็นตัวอย่างให้แก้ต่อ ไม่ใช่แบบก่อสร้าง</p>${close}`);
  $('modB').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(!leave())return;PID=null;base=null;BE.template(b.dataset.t);saved=body();keep();modal('')})};
 
-function loginForm(after){modal(`<h2>เข้าสู่ระบบ</h2><p class="note">ใช้บัญชีเดียวกับระบบเบิกน้ำมันและ Airflow</p><form id="lf"><label>ชื่อผู้ใช้หรืออีเมล<input id="lu" autocomplete="username" required></label><label style="margin-top:8px">รหัสผ่าน<input id="lp" type="password" autocomplete="current-password" required></label><p class="err" id="le"></p><div class="row"><button class="pri" id="lb">เข้าสู่ระบบ</button>${close.replace('<button','<button type="button"')}</div></form>`,1);
- $('lf').addEventListener('submit',async e=>{e.preventDefault();$('lb').disabled=true;$('le').textContent='';
-  try{const{data,error}=await sb.auth.signInWithPassword({email:toEmail($('lu').value),password:$('lp').value});
-   if(error)throw error;const m=await setUser(data.user);if(m)throw{message:m};modal('');after&&after()}
-  catch(x){if($('le')){$('lb').disabled=false;$('le').textContent=/invalid login/i.test(x.message)?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง':x.message||'เชื่อมต่อไม่ได้'}}})}
+// ===== ประตูเข้าใช้: ต้องเข้าสู่ระบบและมีสิทธิ์ก่อนจึงเห็นหน้าออกแบบ =====
+function gate(show,msg=''){const g=$('gate');document.querySelectorAll('body>header,body>nav,body>main,#mod').forEach(e=>e.inert=show);if(show){modal('');$('gw').hidden=true;$('gf').hidden=false;$('ge').textContent=msg;$('gb').disabled=false}g.hidden=!show}
+$('gate').addEventListener('keydown',e=>e.stopPropagation());
+$('gf').addEventListener('submit',async e=>{e.preventDefault();$('ge').textContent='';if(!sb){$('ge').textContent='เชื่อมต่อฐานข้อมูลไม่ได้ ลองรีเฟรชหน้า';return}$('gb').disabled=true;
+  try{const{data,error}=await sb.auth.signInWithPassword({email:toEmail($('gu').value),password:$('gp').value});if(error)throw error;const m=await setUser(data.user);if(m)throw{message:m}}
+  catch(x){gate(true,/invalid login/i.test(x.message)?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง':x.message||'เชื่อมต่อไม่ได้')}$('gp').value=''});
+// เครื่องเดียวกันแต่คนละบัญชี: ไม่แสดงงานค้างของคนก่อน
+function ownDraft(id){let o='';try{o=localStorage.getItem('build-uid')||'';localStorage.setItem('build-uid',id)}catch(e){}if(o&&o!==id){PID=null;base=null;BE.template('blank');saved=body();keep();sync()}}
 async function setUser(u){let msg='';
  if(u&&ME&&ME.id===u.id)return'';
  if(u){const{data:p,error}=await sb.from('profiles').select('full_name,email,role,perms,active').eq('id',u.id).maybeSingle();
@@ -186,10 +193,10 @@ async function setUser(u){let msg='';
   else{const mgr=p.role==='admin'||(p.perms||[]).includes('users');let ok=mgr;
    if(!ok){const{data:a}=await sb.from('build_access').select('user_id').eq('user_id',u.id).maybeSingle();ok=!!a}
    if(ok)ME={id:u.id,name:p.full_name||p.email,mgr};else msg='บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้ Build กรุณาติดต่อผู้ดูแลระบบ'}}
- if(!u||msg)ME=null;
+ if(!u||msg)ME=null;if(ME)ownDraft(ME.id);gate(!ME,msg);
  $('who').textContent=ME?ME.name:'ยังไม่ได้เข้าสู่ระบบ';$('bLog').textContent=ME?'ออกจากระบบ':'เข้าสู่ระบบ';return msg}
-const need=f=>{if(!sb){toast('เชื่อมต่อฐานข้อมูลไม่ได้');return}ME?f():loginForm(f)};
-$('bLog').onclick=async()=>{if(!sb){toast('เชื่อมต่อฐานข้อมูลไม่ได้');return}if(ME){await sb.auth.signOut();await setUser(null)}else loginForm()};
+const need=f=>{if(!sb){toast('เชื่อมต่อฐานข้อมูลไม่ได้');return}ME?f():gate(true)};
+$('bLog').onclick=async()=>{if(dirty()&&!confirm('งานนี้ยังไม่ได้บันทึกขึ้นระบบ จะเก็บไว้ในเครื่องนี้ให้บัญชีเดิมเปิดต่อ ออกจากระบบไหม'))return;keep();if(sb)await sb.auth.signOut();await setUser(null)};
 
 async function save(){const S=BE.get(),name=(S.name||'').trim()||'โปรเจกต์ใหม่',snap=body(),data=JSON.parse(snap),row={name,kind:S.kind||'building',data};let big=false;
  if(S.ref&&BE.refData()){const r=BIO.pack(BE.refData());if(JSON.stringify(r).length<4e6)data.refData=r;else big=true}$('bSave').disabled=true;
@@ -277,13 +284,13 @@ $('bMore').onclick=()=>{modal(`<h2>นำเข้าไฟล์</h2><div id="d
  $('modB').querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const k=b.dataset.e,st=$('ie');b.disabled=true;st.textContent='กำลังสร้างไฟล์…';await new Promise(r=>setTimeout(r,30));
   try{const f={pdf:async()=>[await BIO.toPdf(),'.pdf'],d2:async()=>[await BIO.toDwg('2d'),'_plan.dwg'],d3:async()=>[await BIO.toDwg('3d'),'_3D.dwg'],skp:async()=>[await BIO.toSkp(),'.skp'],jpg:async()=>[await(await fetch(BE.snapshot())).blob(),'.jpg'],json:async()=>{const d=JSON.parse(body());if(d.ref&&BE.refData())d.refData=BIO.pack(BE.refData());return[new Blob([JSON.stringify(d)],{type:'application/json'}),'.json']}}[k];const[bl,x]=await f();dl(fn()+x,bl);st.textContent='ดาวน์โหลดแล้ว'}
   catch(x){st.textContent='สร้างไฟล์ไม่สำเร็จ: '+(x&&x.message||x)}b.disabled=false})};
-addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){if($('mod').hidden||!$('ie'))$('bMore').click();importFile(f)}});
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&ME){if($('mod').hidden||!$('ie'))$('bMore').click();importFile(f)}});
 addEventListener('beforeunload',e=>{keep();if(dirty())e.preventDefault()});
 
 let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(old&&old.S&&Array.isArray(old.S.items)){const o=old;load(o.S);PID=o.PID;base=o.base;saved=o.saved||''}else{BE.template('house');saved=body()}
 sync();
-try{sb=supabase.createClient(SB_URL,SB_KEY);sb.auth.onAuthStateChange((ev,ss)=>setTimeout(()=>setUser(ss?ss.user:null).then(m=>m&&toast(m)),0))}catch(e){sb=null}
+try{sb=supabase.createClient(SB_URL,SB_KEY);sb.auth.onAuthStateChange((ev,ss)=>setTimeout(()=>setUser(ss?ss.user:null).catch(()=>gate(true,'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง')),0))}catch(e){sb=null;gate(true,'เชื่อมต่อฐานข้อมูลไม่ได้ ลองรีเฟรชหน้า')}
 }
 </script>
 </body>

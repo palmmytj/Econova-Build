@@ -2,7 +2,7 @@
 (function () {
   const LIB = window.BLIB, BE = window.BE, r2 = v => Math.round(v * 100) / 100, IN = 39.37007874;
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-  const V = '?v=5';
+  const V = '?v=6';
   const script = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวอ่านไฟล์ไม่ได้ ตรวจอินเทอร์เน็ต')); document.head.appendChild(s); });
 
   // ================= นำเข้า =================
