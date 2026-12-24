@@ -1,0 +1,485 @@
+// ECO NOVA Build — 3D editor (three.js r128). Plan coords: x→right, y→up (north); three: X=x, Y=z(height), Z=-y
+(function () {
+  const LIB = window.BLIB, $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const r2 = v => Math.round(v * 100) / 100;
+  let S = blank(), seq = 1, sel = null, tool = 'sel', eqKey = 'wc', sysKey = 'cw', wallKey = 'iso100', roomKey = 'gen';
+  let draft = [], undo = [], redo = [], cutWalls = false, xray = false, showLabels = true, onChange = () => {};
+
+  function blank() { return { v: 1, name: 'โปรเจกต์ใหม่', kind: 'building', site: { L: 20, W: 12, H: 4, grid: 0.5 }, items: [] }; }
+  const nid = p => { let id; do { id = p + (seq++); } while (S.items.some(i => i.id === id)); return id; };
+
+  // ---------- three setup ----------
+  const cv = $('cv'), host = cv.parentElement;
+  const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+  R.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe4ebe8);
+  const persp = new THREE.PerspectiveCamera(45, 1, 0.05, 2000);
+  const ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 2000);
+  let cam = persp;
+  let ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.495;
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8b9a93, 0.95); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(-40, 60, 30); scene.add(sun);
+  const world = new THREE.Group(); scene.add(world);
+  const helpers = new THREE.Group(); scene.add(helpers);
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  const P3 = (x, y, z = 0) => new THREE.Vector3(x, z, -y);
+  const mats = {};
+  const U = { lxT: { value: null }, lxB: { value: new THREE.Vector4(0, 0, 1, 1) }, lxG: { value: 0 } }; { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; U.lxT.value = t; }
+  // แสงจากตารางลักซ์: ทุกพื้นผิวอ่านความสว่างของจุดข้างหน้าผิวนั้น (กำแพงจึงบังแสงถูกต้องและใส่โคมได้ไม่จำกัด)
+  const lit = m => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vWp;varying vec3 vWn;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*normal);');
+    sh.fragmentShader = 'varying vec3 vWp;varying vec3 vWn;uniform sampler2D lxT;uniform vec4 lxB;uniform float lxG;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', '#include <envmap_fragment>\nif(lxG>0.){vec2 q=(vec2(vWp.x+vWn.x*.22,-vWp.z-vWn.z*.22)-lxB.xy)/lxB.zw;float L=texture2D(lxT,clamp(q,0.,1.)).r*1.2;float k=vWn.y>.5?1.:vWn.y<-.5?.45:.72+.12*vWn.x;outgoingLight+=diffuseColor.rgb*vec3(1.,.97,.9)*L*k*lxG;}'); }; return m; };
+  const mat = (c, a = 1) => { const k = c + '_' + a; return mats[k] || (mats[k] = lit(new THREE.MeshLambertMaterial({ color: c, transparent: a < 1, opacity: a, depthWrite: a >= .99 }))); };
+  // สถานะงาน: ของเดิม = เทา, รื้อถอน = แดงโปร่ง
+  const stMat = (it, c, a = 1) => it.st === 'exist' ? mat(0x9aa39f, Math.min(a, .75)) : it.st === 'demo' ? mat(0xdc2626, .35) : mat(c, a);
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff4c9 }), fx = { U, scene, glow: null, after: null };
+  const selMat = lit(new THREE.MeshLambertMaterial({ color: 0xff2d7a, emissive: 0x550022 }));
+
+  function boxMesh(x0, y0, z0, x1, y1, z1, m) {
+    const g = new THREE.BoxGeometry(Math.max(.005, Math.abs(x1 - x0)), Math.max(.005, Math.abs(z1 - z0)), Math.max(.005, Math.abs(y1 - y0)));
+    const me = new THREE.Mesh(g, m); me.position.copy(P3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); return me;
+  }
+
+  // ---------- build scene from S ----------
+  const labels = [];
+  function rebuild() {
+    while (world.children.length) { const o = world.children.pop(); o.traverse(n => { if (n.geometry) n.geometry.dispose(); }); }
+    labels.length = 0;
+    const { L, W } = S.site;
+    // site floor + grid
+    const fl = boxMesh(-1, -1, -.06, L + 1, W + 1, -.01, mat(0xcfd8d4)); fl.userData.ground = 1; world.add(fl);
+    const grid = new THREE.GridHelper(Math.max(L, W) + 2, Math.round((Math.max(L, W) + 2) / 1), 0x9fb0a8, 0xbfcac5);
+    grid.position.set((Math.max(L, W) + 2) / 2 - 1, 0, -(Math.max(L, W) + 2) / 2 + 1); world.add(grid);
+    for (const it of S.items) {
+      const g = buildItem(it); if (!g) continue;
+      g.traverse(n => { n.userData.id = it.id; if (n.isMesh && sel === it.id) n.material = selMat; });
+      world.add(g);
+    }
+    fx.after && fx.after();
+    drawDraft();
+    onChange();
+  }
+  function wallOpenings(w) { return S.items.filter(o => o.type === 'open' && o.wall === w.id).sort((a, b) => a.pos - b.pos); }
+  function wallLen(w) { return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }
+  function buildItem(it) {
+    const g = new THREE.Group();
+    if (it.type === 'wall') {
+      const spec = LIB.walls[it.mat] || LIB.walls.brick, len = wallLen(it); if (len < .01) return null;
+      const H = cutWalls ? Math.min(1.2, it.h) : it.h, t = it.t || spec.t, m = stMat(it, spec.c, xray ? .12 : spec.a || (cutWalls ? 1 : .92));
+      const ang = Math.atan2(it.y2 - it.y1, it.x2 - it.x1);
+      const seg = (a, b, z0, z1) => { if (b - a < .005 || z1 - z0 < .005) return; const me = new THREE.Mesh(new THREE.BoxGeometry(b - a, z1 - z0, t), m);
+        const mid = (a + b) / 2; me.position.copy(P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, (z0 + z1) / 2)); me.rotation.y = ang; g.add(me);
+        const e = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x55615c })); e.position.copy(me.position); e.rotation.copy(me.rotation); g.add(e); };
+      let cur = 0;
+      for (const o of wallOpenings(it)) {
+        const a = Math.max(0, o.pos - o.w / 2), b = Math.min(len, o.pos + o.w / 2), sill = o.kind === 'window' ? (o.sill ?? .9) : 0, top = sill + o.h;
+        seg(cur, a, 0, H); if (sill > 0) seg(a, b, 0, Math.min(sill, H)); if (top < H) seg(a, b, top, H);
+        // leaf / glass
+        if (!cutWalls || sill < 1.2) { const lm = o.kind === 'window' ? mat(0x93c5fd, .45) : mat(o.fire ? 0xb91c1c : 0x3b6db3, .8);
+          const lf = new THREE.Mesh(new THREE.BoxGeometry(b - a, Math.min(top, H) - sill, Math.max(.03, t * .3)), lm); const mid = (a + b) / 2;
+          lf.position.copy(P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, (sill + Math.min(top, H)) / 2)); lf.rotation.y = ang; lf.userData.oid = o.id; g.add(lf); }
+        cur = b;
+      }
+      seg(cur, len, 0, H);
+      return g;
+    }
+    if (it.type === 'room') {
+      const rs = LIB.rooms[it.cls] || LIB.rooms.gen;
+      g.add(boxMesh(it.x, it.y, 0, it.x + it.w, it.y + it.d, .02, mat(rs.c)));
+      labels.push([`${it.name || rs.name} · ${r2(it.w * it.d)} ตร.ม.`, P3(it.x + it.w / 2, it.y + it.d / 2, .1), 'rm']);
+      return g;
+    }
+    if (it.type === 'eq') {
+      const sp = LIB.items[it.k]; if (!sp) return null;
+      const w = it.w ?? sp.w, d = it.d ?? sp.d, h = it.h ?? sp.h, z = it.z ?? sp.z, m = fx.glow && (it.lm ?? sp.lm) && !it.off ? glowMat : stMat(it, sp.c);
+      const inner = new THREE.Group();
+      if (sp.shape === 'cyl') { const me = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 24), m); me.position.y = h / 2; inner.add(me); }
+      else if (sp.shape === 'rack') {
+        const pm = mat(0x2f5fa8), bm = mat(0xe8742c), pl = mat(0xd9c49a);
+        [[-w / 2, -d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [w / 2, d / 2]].forEach(([px, py]) => { const p = new THREE.Mesh(new THREE.BoxGeometry(.08, h, .08), pm); p.position.set(px, h / 2, py); inner.add(p); });
+        for (let zz = 1.5; zz <= h + .01; zz += 1.5) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, .1, d), bm); b.position.set(0, zz, 0); inner.add(b); }
+        for (let zz = 0; zz < h - .5; zz += 1.5) { const b = new THREE.Mesh(new THREE.BoxGeometry(w - .25, 1.0, d - .15), pl); b.position.set(0, zz + .6, 0); inner.add(b); }
+      } else if (sp.shape === 'wc') {
+        const a = new THREE.Mesh(new THREE.BoxGeometry(w, .42, d * .65), m); a.position.set(0, .21, d * .12); inner.add(a);
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .2), m); b.position.set(0, h / 2, -d / 2 + .1); inner.add(b);
+      } else { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.y = h / 2; inner.add(me);
+        const e = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x334155 })); e.position.copy(me.position); inner.add(e); }
+      inner.rotation.y = -(it.rot || 0) * Math.PI / 180;
+      g.add(inner); g.position.copy(P3(it.x, it.y, cutWalls && z > 1.5 ? .05 : z));
+      if (showLabels && (it.id === sel || sp.panel || it.label || !sp.ceil && !['outlet', 'switch', 'exsw', 'exout', 'fd', 'mh', 'emlight', 'exit', 'cdu'].includes(it.k))) labels.push([it.label || sp.name, P3(it.x, it.y, (cutWalls && z > 1.5 ? .05 : z) + h + .15), it.id === sel ? 'sel' : sp.panel ? 'pn' : 'eq']);
+      return g;
+    }
+    if (it.type === 'mep') {
+      const sy = LIB.systems[it.sys] || LIB.systems.cw, s = (it.size || sy.size) / 1000, m = stMat(it, sy.c);
+      const pts = it.pts; if (!pts || pts.length < 2) return null;
+      const zz = p => { const z = p[2] ?? it.z; return cutWalls ? Math.min(z, 1.0) : z; };
+      for (let i = 0; i < pts.length - 1; i++) {
+        const A = P3(pts[i][0], pts[i][1], zz(pts[i])), B = P3(pts[i + 1][0], pts[i + 1][1], zz(pts[i + 1])), D = B.clone().sub(A), len = D.length(); if (len < .01) continue;
+        const hz = Math.hypot(D.x, D.z), vert = hz < .001; let me;
+        if (sy.shape === 'round') { me = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(s / 2, .012), Math.max(s / 2, .012), len, 10), m); me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.clone().normalize()); }
+        else { const hh = sy.shape === 'tray' ? .1 : Math.max(.15, s * .6); me = new THREE.Mesh(new THREE.BoxGeometry(vert ? s : len, vert ? len : hh, vert ? hh : s), m); me.rotation.y = vert ? 0 : Math.atan2(-D.z, D.x); }
+        me.position.copy(A).add(B).multiplyScalar(.5); g.add(me);
+        if (i < pts.length - 2) { const j = new THREE.Mesh(new THREE.SphereGeometry(Math.max(s / 2, .013) * 1.15, 8, 6), m); j.position.copy(B); if (sy.shape === 'round') g.add(j); }
+      }
+      for (const [dx, dy, za, zb] of it.drops || []) { const h = Math.abs(za - zb); if (h < .03 || cutWalls) continue; const me = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(s / 2, .01), Math.max(s / 2, .01), h, 8), m); me.position.copy(P3(dx, dy, (za + zb) / 2)); g.add(me); }
+      if (it.drop) { const [xe, ye] = pts[pts.length - 1], h = it.z - (it.dropTo ?? 0.3); if (h > .05) { const me = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(s / 2, .012), Math.max(s / 2, .012), h, 10), m); me.position.copy(P3(xe, ye, (it.dropTo ?? .3) + h / 2)); g.add(me); } }
+      return g;
+    }
+    return null;
+  }
+
+  // ---------- draft preview ----------
+  let hover = null;
+  function drawDraft() {
+    while (helpers.children.length) helpers.remove(helpers.children[0]);
+    const pts = [...draft]; if (hover && draft.length && (tool === 'wall' || tool === 'mep' || tool === 'room' || tool === 'cal')) pts.push(hover);
+    if (tool === 'room' && draft.length === 1 && hover) {
+      const [a, b] = [draft[0], hover], x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]);
+      helpers.add(boxMesh(x, y, 0, x + Math.abs(b[0] - a[0]), y + Math.abs(b[1] - a[1]), .05, mat(0xff2d7a, .35)));
+    } else if (pts.length > 1) {
+      const z = tool === 'mep' ? (curSysZ()) : .05;
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => P3(p[0], p[1], z))), new THREE.LineBasicMaterial({ color: 0xff2d7a }));
+      helpers.add(ln);
+    }
+    if (hover && tool !== 'sel') { const m = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2d7a })); m.position.copy(P3(hover[0], hover[1], .05)); helpers.add(m); }
+    if (hover && tool === 'eq') { const sp = LIB.items[eqKey]; if (sp) { const me = new THREE.Mesh(new THREE.BoxGeometry(sp.w, sp.h, sp.d), mat(0xff2d7a, .35)); me.position.copy(P3(hover[0], hover[1], sp.z + sp.h / 2)); me.rotation.y = -prevRot * Math.PI / 180; helpers.add(me); } }
+    const dl = $('draftInfo'); if (dl) dl.textContent = draftText();
+  }
+  let prevRot = 0;
+  const curSysZ = () => { const v = parseFloat(($('mepZ') || {}).value); return isFinite(v) ? v : (LIB.systems[sysKey] || {}).z || 3; };
+  function draftText() {
+    if (!hover) return '';
+    const last = draft[draft.length - 1];
+    const xy = `x ${r2(hover[0])} · y ${r2(hover[1])}`;
+    if (last && (tool === 'wall' || tool === 'mep' || tool === 'cal')) return `${xy} · ยาว ${r2(Math.hypot(hover[0] - last[0], hover[1] - last[1]))} ม.`;
+    if (tool === 'room' && last) return `${xy} · ${r2(Math.abs(hover[0] - last[0]))} × ${r2(Math.abs(hover[1] - last[1]))} ม.`;
+    return xy;
+  }
+
+  // ---------- picking ----------
+  function setMouse(e) { const r = cv.getBoundingClientRect(); mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, cam); }
+  function groundPt(e, snap = true) {
+    setMouse(e); const v = new THREE.Vector3(); if (!ray.ray.intersectPlane(ground, v)) return null;
+    let x = v.x, y = -v.z; const g = S.site.grid || .5;
+    if (snap) { x = Math.round(x / g) * g; y = Math.round(y / g) * g; }
+    const last = draft[draft.length - 1];
+    if (last && (tool === 'wall' || tool === 'mep') && !e.altKey) { const dx = x - last[0], dy = y - last[1]; if (Math.abs(dx) > Math.abs(dy) * 4) y = last[1]; else if (Math.abs(dy) > Math.abs(dx) * 4) x = last[0]; }
+    return [r2(x), r2(y)];
+  }
+  function pick(e) {
+    setMouse(e); const hits = ray.intersectObjects(world.children, true).filter(h => h.object.userData.id && !h.object.userData.ground);
+    return hits.length ? (hits[0].object.userData.oid ? hits[0].object.userData.oid : hits[0].object.userData.id) : null;
+  }
+  function nearestWall(p) {
+    let best = null;
+    for (const w of S.items) { if (w.type !== 'wall') continue;
+      const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L2 = dx * dx + dy * dy; if (!L2) continue;
+      let t = ((p[0] - w.x1) * dx + (p[1] - w.y1) * dy) / L2; t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(w.x1 + t * dx - p[0], w.y1 + t * dy - p[1]); if (!best || d < best.d) best = { w, d, pos: t * Math.sqrt(L2) }; }
+    return best && best.d < 1.0 ? best : null;
+  }
+
+  // ---------- history ----------
+  function commit() { undo.push(JSON.stringify(S.items)); if (undo.length > 60) undo.shift(); redo = []; }
+  function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(S.items)); S.items = JSON.parse(undo.pop()); sel = null; rebuild(); props(); }
+  function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(S.items)); S.items = JSON.parse(redo.pop()); sel = null; rebuild(); props(); }
+
+  // ---------- tools ----------
+  function setTool(t) { tool = t; draft = []; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); ctl.enabled = true; drawDraft(); const p = $('toolOpts'); if (p) toolOpts(); }
+  const dedupe = a => a.filter((p, i) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .01).map(p => [...p]);
+  function finishDraft() {
+    if (tool === 'wall' && draft.length > 1) { /* walls already added per click */ }
+    if (tool === 'mep' && dedupe(draft).length > 1) { commit(); const it = { id: nid('m'), type: 'mep', sys: sysKey, size: +($('mepSize') || {}).value || LIB.systems[sysKey].size, z: curSysZ(), pts: dedupe(draft) }; S.items.push(it); sel = it.id; props(); }
+    draft = []; rebuild();
+  }
+  function click(e) {
+    const p = groundPt(e, !e.shiftKey);
+    if (tool === 'sel') { sel = pick(e); rebuild(); props(); return; }
+    if (!p) return;
+    if (tool === 'cal') { const q = groundPt(e, false); draft.push(q); if (draft.length === 2) { const [a, b] = draft, f = calCb; draft = []; setTool('sel'); f && f(Math.hypot(a[0] - b[0], a[1] - b[1]), a, b); } else drawDraft(); return; }
+    if (tool === 'wall') {
+      if (draft.length) { const a = draft[draft.length - 1]; if (Math.hypot(p[0] - a[0], p[1] - a[1]) > .05) { commit(); const sp = LIB.walls[wallKey];
+        S.items.push({ id: nid('w'), type: 'wall', mat: wallKey, t: sp.t, h: +($('wallH') || {}).value || S.site.H, x1: a[0], y1: a[1], x2: p[0], y2: p[1] }); } }
+      draft.push(p); rebuild(); return;
+    }
+    if (tool === 'mep') { draft.push(p); drawDraft(); return; }
+    if (tool === 'room') {
+      if (!draft.length) { draft.push(p); drawDraft(); return; }
+      const a = draft[0], x = Math.min(a[0], p[0]), y = Math.min(a[1], p[1]), w = Math.abs(p[0] - a[0]), d = Math.abs(p[1] - a[1]);
+      draft = []; if (w < .3 || d < .3) { drawDraft(); return; }
+      commit(); const rs = LIB.rooms[roomKey]; const it = { id: nid('r'), type: 'room', cls: roomKey, name: rs.name, x, y, w, d, h: S.site.H }; S.items.push(it);
+      if (($('roomWalls') || {}).checked) { const sp = LIB.walls[wallKey], h = +($('wallH') || {}).value || S.site.H;
+        [[x, y, x + w, y], [x + w, y, x + w, y + d], [x + w, y + d, x, y + d], [x, y + d, x, y]].forEach(([x1, y1, x2, y2]) => {
+          if (!S.items.some(q => q.type === 'wall' && ((Math.abs(q.x1 - x1) < .01 && Math.abs(q.y1 - y1) < .01 && Math.abs(q.x2 - x2) < .01 && Math.abs(q.y2 - y2) < .01) || (Math.abs(q.x1 - x2) < .01 && Math.abs(q.y1 - y2) < .01 && Math.abs(q.x2 - x1) < .01 && Math.abs(q.y2 - y1) < .01))))
+            S.items.push({ id: nid('w'), type: 'wall', mat: wallKey, t: sp.t, h, x1, y1, x2, y2 }); }); }
+      sel = it.id; rebuild(); props(); return;
+    }
+    if (tool === 'door' || tool === 'window') {
+      const nw = nearestWall(groundPt(e, false)); if (!nw) { toast('คลิกให้ใกล้ผนัง (ไม่เกิน 1 ม.)'); return; }
+      commit(); const isW = tool === 'window', w = +($('opW') || {}).value || (isW ? 1.2 : 0.9), h = +($('opH') || {}).value || (isW ? 1.2 : 2.1);
+      const len = wallLen(nw.w), pos = Math.max(w / 2, Math.min(len - w / 2, Math.round(nw.pos / .05) * .05));
+      const it = { id: nid('o'), type: 'open', kind: isW ? 'window' : 'door', wall: nw.w.id, pos: r2(pos), w, h, sill: isW ? (+($('opS') || {}).value || .9) : 0, fire: !!($('opF') || {}).checked, swing: 'สวิง' };
+      S.items.push(it); sel = it.id; rebuild(); props(); return;
+    }
+    if (tool === 'eq') { const sp = LIB.items[eqKey]; if (!sp) return; commit(); const it = { id: nid('e'), type: 'eq', k: eqKey, x: p[0], y: p[1], z: sp.z, rot: prevRot }; S.items.push(it); sel = it.id; rebuild(); props(); }
+  }
+
+  // pointer handling: click vs orbit, drag move of selected eq/room
+  let down = null, dragging = null;
+  cv.addEventListener('pointerdown', e => {
+    down = { x: e.clientX, y: e.clientY, t: Date.now() };
+    if (tool === 'sel' && e.button === 0) { const id = pick(e), it = S.items.find(i => i.id === id);
+      if (it && id === sel && (it.type === 'eq' || it.type === 'room')) { const p = groundPt(e); if (p) { dragging = { it, ox: p[0] - it.x, oy: p[1] - it.y, moved: false }; ctl.enabled = false; } } }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (dragging) { const p = groundPt(e); if (!p) return; if (!dragging.moved) { commit(); dragging.moved = true; } dragging.it.x = r2(p[0] - dragging.ox); dragging.it.y = r2(p[1] - dragging.oy); rebuild(); return; }
+    if (tool !== 'sel') { hover = groundPt(e, !e.shiftKey); drawDraft(); }
+  });
+  cv.addEventListener('pointerup', e => {
+    if (dragging) { const was = dragging.moved; dragging = null; ctl.enabled = true; if (was) { props(); return; } }
+    if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
+    if (moved < 6 && e.button === 0) click(e);
+  });
+  cv.addEventListener('dblclick', () => { if (tool === 'wall' || tool === 'mep') finishDraft(); });
+  cv.addEventListener('pointerleave', () => { hover = null; drawDraft(); });
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if (e.key === 'Escape') { if (tool === 'cal') setTool('sel'); else if (draft.length) finishDraft(); else setTool('sel'); }
+    if (e.key === 'Enter') finishDraft();
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { delSel(); e.preventDefault(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.shiftKey ? doRedo() : doUndo(); e.preventDefault(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { doRedo(); e.preventDefault(); }
+    if (e.key.toLowerCase() === 'r') { if (tool === 'eq') { prevRot = (prevRot + 90) % 360; drawDraft(); } else rotSel(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && sel) { dupSel(); e.preventDefault(); }
+  });
+  function delSel() { const it = S.items.find(i => i.id === sel); if (!it) return; commit(); S.items = S.items.filter(i => i.id !== sel && !(i.type === 'open' && i.wall === sel)); sel = null; rebuild(); props(); }
+  function rotSel() { const it = S.items.find(i => i.id === sel); if (!it || it.type !== 'eq') return; commit(); it.rot = ((it.rot || 0) + 90) % 360; rebuild(); props(); }
+  function dupSel() { const it = S.items.find(i => i.id === sel); if (!it || it.type === 'open') return; commit(); const c = JSON.parse(JSON.stringify(it)); c.id = nid(it.id[0]);
+    if ('x' in c) { c.x += 1; c.y -= 1; } if (c.type === 'wall') { c.x1 += .5; c.x2 += .5; } if (c.type === 'mep') c.pts = c.pts.map(([x, ...q]) => [x + .5, ...q]); S.items.push(c); sel = c.id; rebuild(); props(); }
+
+  // ---------- properties panel ----------
+  const FIELDS = {
+    wall: [['mat', 'วัสดุ', 'wallsel'], ['t', 'หนา (ม.)'], ['h', 'สูง (ม.)'], ['x1', 'x1'], ['y1', 'y1'], ['x2', 'x2'], ['y2', 'y2']],
+    open: [['kind', 'ชนิด', 'opsel'], ['w', 'กว้าง (ม.)'], ['h', 'สูง (ม.)'], ['sill', 'ขอบล่าง (ม.)'], ['pos', 'ระยะจากต้นผนัง (ม.)'], ['fire', 'ประตูทนไฟ', 'chk'], ['swing', 'ลักษณะเปิด', 'text']],
+    room: [['name', 'ชื่อห้อง', 'text'], ['cls', 'ประเภท', 'roomsel'], ['x', 'x'], ['y', 'y'], ['w', 'กว้าง (ม.)'], ['d', 'ยาว (ม.)'], ['h', 'สูงฝ้า (ม.)'], ['lux', 'เป้าหมาย lux'], ['temp', 'อุณหภูมิ (°C)', 'text']],
+    eq: [['label', 'ชื่อ/รหัส', 'text'], ['x', 'x'], ['y', 'y'], ['z', 'ระดับติดตั้ง (ม.)'], ['rot', 'หมุน (°)'], ['w', 'กว้าง'], ['d', 'ลึก'], ['h', 'สูง'], ['lm', 'ลูเมน (โคม)'], ['off', 'ปิดไฟดวงนี้', 'chk'], ['load', 'โหลด (kW)'], ['qty', 'จำนวน (นับ BOQ)']],
+    mep: [['sys', 'ระบบ', 'syssel'], ['size', 'ขนาด (มม.)'], ['z', 'ระดับ (ม.)'], ['drop', 'ต่อลงปลายทาง', 'chk'], ['dropTo', 'ลงถึงระดับ (ม.)'], ['label', 'หมายเหตุ', 'text']]
+  };
+  const ST = { new: { name: 'งานใหม่' }, exist: { name: 'ของเดิม' }, mod: { name: 'ปรับปรุง/ย้าย' }, demo: { name: 'รื้อถอน' } };
+  for (const k in FIELDS) FIELDS[k].push(['st', 'สถานะงาน', 'stsel']);
+  const opts = (o, cur) => Object.entries(o).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+  function props() {
+    const el = $('props'); if (!el) return; const it = S.items.find(i => i.id === sel);
+    if (!it) { el.innerHTML = '<p class="note">เลือกชิ้นงานในโมเดลเพื่อแก้ไข · คลิกชิ้นที่เลือกแล้วลากเพื่อย้าย · R หมุน · Del ลบ · Ctrl+D ทำซ้ำ</p>'; return; }
+    const sp = it.type === 'eq' ? LIB.items[it.k] : null;
+    const title = { wall: 'ผนัง', open: it.kind === 'window' ? 'หน้าต่าง' : 'ประตู', room: 'ห้อง', eq: sp ? sp.name : 'อุปกรณ์', mep: 'แนวท่อ/ราง' }[it.type];
+    let len = ''; if (it.type === 'wall') len = ` · ยาว ${r2(wallLen(it))} ม.`; if (it.type === 'mep') len = ` · ยาว ${r2(mepLen(it))} ม.`; if (it.type === 'room') len = ` · ${r2(it.w * it.d)} ตร.ม.`;
+    el.innerHTML = `<h3>${esc(title)}<small>${esc(it.id)}${len}</small></h3><div class="pf">` + FIELDS[it.type].filter(([f]) => !(it.type === 'eq' && !(sp && sp.lm) && (f === 'lm' || f === 'off'))).map(([f, l, k]) => {
+      const val = it[f] ?? (sp && sp[f] !== undefined ? sp[f] : it.type === 'room' && f === 'lux' ? (LIB.rooms[it.cls] || {}).lux : '');
+      if (k === 'wallsel') return `<label>${l}<select data-f="${f}">${opts(LIB.walls, it[f])}</select></label>`;
+      if (k === 'roomsel') return `<label>${l}<select data-f="${f}">${opts(LIB.rooms, it[f])}</select></label>`;
+      if (k === 'syssel') return `<label>${l}<select data-f="${f}">${opts(LIB.systems, it[f])}</select></label>`;
+      if (k === 'stsel') return `<label>${l}<select data-f="${f}">${opts(ST, it.st || 'new')}</select></label>`;
+      if (k === 'opsel') return `<label>${l}<select data-f="${f}"><option value="door"${it.kind === 'door' ? ' selected' : ''}>ประตู</option><option value="window"${it.kind === 'window' ? ' selected' : ''}>หน้าต่าง</option></select></label>`;
+      if (k === 'chk') return `<label class="ck"><input type="checkbox" data-f="${f}"${it[f] ? ' checked' : ''}> ${l}</label>`;
+      return `<label>${l}<input data-f="${f}" ${k === 'text' ? 'type="text"' : 'type="number" step="0.05" inputmode="decimal"'} value="${esc(val)}"></label>`;
+    }).join('') + `</div><div class="row"><button id="pDup">ทำซ้ำ</button>${it.type === 'eq' ? '<button id="pRot">หมุน 90°</button>' : ''}<button id="pDel" class="dang">ลบ</button></div>`;
+    el.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('change', () => {
+      commit(); const f = inp.dataset.f; let v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? parseFloat(inp.value) : inp.value;
+      if (inp.type === 'number' && !isFinite(v)) v = undefined;
+      if (v === undefined || v === '') delete it[f]; else it[f] = v;
+      if (it.type === 'wall' && f === 'mat') it.t = LIB.walls[v].t;
+      rebuild(); props();
+    }));
+    $('pDel').onclick = delSel; $('pDup').onclick = dupSel; if ($('pRot')) $('pRot').onclick = rotSel;
+  }
+  const mepLen = m => m.pts.reduce((s, p, i) => i ? s + Math.hypot(p[0] - m.pts[i - 1][0], p[1] - m.pts[i - 1][1], (p[2] ?? m.z) - (m.pts[i - 1][2] ?? m.z)) : 0, 0) + (m.drop ? Math.max(0, m.z - (m.dropTo ?? .3)) : 0) + (m.drops || []).reduce((s, d) => s + Math.abs(d[2] - d[3]), 0);
+
+  // ---------- tool options ----------
+  function toolOpts() {
+    const el = $('toolOpts'); if (!el) return;
+    if (tool === 'wall') el.innerHTML = `<label>วัสดุ<select id="wallSel">${opts(LIB.walls, wallKey)}</select></label><label>สูง (ม.)<input id="wallH" type="number" step="0.1" value="${S.site.H}"></label><p class="note">คลิกจุดต่อจุด · ดับเบิลคลิกหรือ Enter จบ · ล็อกแนวตั้ง-นอนอัตโนมัติ (Alt ปลดล็อก)</p>`;
+    else if (tool === 'room') el.innerHTML = `<label>ประเภทห้อง<select id="roomSel">${opts(LIB.rooms, roomKey)}</select></label><label class="ck"><input type="checkbox" id="roomWalls" checked> สร้างผนังรอบห้อง</label><label>วัสดุผนัง<select id="wallSel">${opts(LIB.walls, wallKey)}</select></label><label>สูง (ม.)<input id="wallH" type="number" step="0.1" value="${S.site.H}"></label><p class="note">คลิกมุมที่ 1 แล้วมุมตรงข้าม</p>`;
+    else if (tool === 'door' || tool === 'window') { const w = tool === 'window'; el.innerHTML = `<label>กว้าง (ม.)<input id="opW" type="number" step="0.05" value="${w ? 1.2 : 0.9}"></label><label>สูง (ม.)<input id="opH" type="number" step="0.05" value="${w ? 1.2 : 2.1}"></label>${w ? '<label>ขอบล่าง (ม.)<input id="opS" type="number" step="0.05" value="0.9"></label>' : '<label class="ck"><input type="checkbox" id="opF"> ประตูทนไฟ</label>'}<p class="note">คลิกบนผนัง</p>`; }
+    else if (tool === 'mep') { const sy = LIB.systems[sysKey]; el.innerHTML = `<label>ระบบ<select id="sysSel">${Object.entries(LIB.systems).map(([k, v]) => `<option value="${k}"${k === sysKey ? ' selected' : ''}>${esc(v.grp)} · ${esc(v.name)}</option>`).join('')}</select></label><label>ขนาด (มม.)<input id="mepSize" type="number" value="${sy.size}"></label><label>ระดับ (ม.)<input id="mepZ" type="number" step="0.1" value="${sy.z}"></label><p class="note">คลิกจุดเลี้ยว · ดับเบิลคลิกหรือ Enter จบ · เดินขนานกริดอัตโนมัติ</p>`; }
+    else if (tool === 'eq') el.innerHTML = libHtml();
+    else if (tool === 'cal') el.innerHTML = '<p class="note">คลิกจุดที่ 1 แล้วจุดที่ 2 บนระยะที่รู้ค่าจริง · Esc ยกเลิก</p>';
+    else el.innerHTML = '<p class="note">ลากเพื่อหมุนมุมมอง · ล้อเมาส์/สองนิ้วซูม · คลิกขวาลากเพื่อเลื่อน</p>';
+    const ws = $('wallSel'); if (ws) ws.onchange = () => { wallKey = ws.value; };
+    const rs = $('roomSel'); if (rs) rs.onchange = () => { roomKey = rs.value; };
+    const ss = $('sysSel'); if (ss) ss.onchange = () => { sysKey = ss.value; const sy = LIB.systems[sysKey]; $('mepSize').value = sy.size; $('mepZ').value = sy.z; };
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { eqKey = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    const q = $('libQ'); if (q) q.oninput = () => { const s = q.value.trim(); el.querySelectorAll('[data-k]').forEach(b => b.hidden = s && !b.textContent.includes(s)); };
+  }
+  function libHtml() {
+    return `<input id="libQ" type="search" placeholder="ค้นหาอุปกรณ์"><div class="lib">` + LIB.cats.map(([c, n]) => `<h4>${esc(n)}</h4>` + Object.entries(LIB.items).filter(([, v]) => v.cat === c).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === eqKey}"><i style="background:#${v.c.toString(16).padStart(6, '0')}"></i>${esc(v.name)}</button>`).join('')).join('') + '</div><p class="note">เลือกแล้วคลิกวางในโมเดล · R หมุนก่อนวาง</p>';
+  }
+
+  // ---------- views ----------
+  function fit(kind) {
+    const { L, W } = S.site; const c = P3(L / 2, W / 2, 0), span = Math.max(L, W);
+    if (kind === 'top') { cam = ortho; const a = host.clientWidth / host.clientHeight, h = span * .65; ortho.left = -h * a; ortho.right = h * a; ortho.top = h; ortho.bottom = -h; ortho.updateProjectionMatrix(); cam.position.set(c.x, 200, c.z + .001); }
+    else { cam = persp; if (kind === 'eye') cam.position.set(c.x - L * .45, 1.6, c.z + W * .4); else cam.position.set(c.x + span * .75, span * .6, c.z + span * .85); }
+    const t = ctl.target.clone(); ctl.dispose(); ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * .495;
+    if (kind === 'top') { ctl.enableRotate = false; } ctl.target.copy(kind === 'eye' ? P3(L / 2, W / 2, 1.4) : c); ctl.update(); size();
+  }
+  function size() { const w = host.clientWidth, h = host.clientHeight; R.setSize(w, h, false); persp.aspect = w / h; persp.updateProjectionMatrix();
+    if (cam === ortho) { const hh = (ortho.top - ortho.bottom) / 2; ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.updateProjectionMatrix(); } }
+  new ResizeObserver(size).observe(host);
+
+  // ---------- labels overlay ----------
+  const lbHost = $('lbs'); const v3 = new THREE.Vector3(); const pool = [];
+  function drawLabels() {
+    const w = host.clientWidth, h = host.clientHeight;
+    const box = [], pr = { sel: 0, rm: 1, pn: 2, eq: 3 }; labels.sort((a, b) => pr[a[2]] - pr[b[2]]); // ป้ายสำคัญก่อน ซ้อนกันแล้วซ่อนตัวรอง
+    for (let i = 0; i < Math.max(pool.length, labels.length); i++) {
+      if (!pool[i]) { const d = document.createElement('div'); lbHost.appendChild(d); pool[i] = d; }
+      const d = pool[i], L = labels[i]; if (!L) { d.style.display = 'none'; continue; }
+      v3.copy(L[1]).project(cam); let vis = v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05; const X = (v3.x + 1) / 2 * w, Y = (1 - v3.y) / 2 * h, bw = L[0].length * 3.4 + 8;
+      if (vis) { if (box.some(q => Math.abs(q[0] - X) < q[2] + bw && Math.abs(q[1] - Y) < 20)) vis = false; else box.push([X, Y, bw]); }
+      d.style.display = vis ? '' : 'none'; if (!vis) continue;
+      if (d.textContent !== L[0]) d.textContent = L[0]; d.className = 'lb ' + L[2];
+      d.style.transform = `translate(${X}px,${Y}px) translate(-50%,-100%)`;
+    }
+  }
+  (function loop() { ctl.update(); R.render(scene, cam); drawLabels(); requestAnimationFrame(loop); })();
+
+  // ---------- analysis: BOQ + simple simulation ----------
+  function inRoom(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.d; }
+  function analyse() {
+    const eqs = S.items.filter(i => i.type === 'eq'), rooms = S.items.filter(i => i.type === 'room');
+    const cnt = {}; eqs.forEach(e => { const k = e.k; cnt[k] = (cnt[k] || 0) + (e.qty || 1); });
+    const walls = {}; S.items.filter(i => i.type === 'wall').forEach(w => { const len = wallLen(w), op = wallOpenings(w).reduce((s, o) => s + o.w * o.h, 0); const k = w.mat; walls[k] = walls[k] || { len: 0, area: 0 }; walls[k].len += len; walls[k].area += Math.max(0, len * w.h - op); });
+    const opens = {}; S.items.filter(i => i.type === 'open').forEach(o => { const k = `${o.kind === 'window' ? 'หน้าต่าง' : o.fire ? 'ประตูทนไฟ' : 'ประตู'} ${r2(o.w)}×${r2(o.h)} ม.`; opens[k] = (opens[k] || 0) + 1; });
+    const mep = {}; S.items.filter(i => i.type === 'mep').forEach(m => { const k = `${m.sys}|${m.size || LIB.systems[m.sys].size}`; mep[k] = (mep[k] || 0) + mepLen(m); });
+    let kw = 0, btu = 0, fu = 0, cfm = 0; eqs.forEach(e => { const s = LIB.items[e.k] || {}, q = e.qty || 1; kw += (e.load ?? s.load ?? 0) * q; btu += (s.btu || 0) * q; fu += (s.fu || 0) * q; cfm += (s.cfm || 0) * q; });
+    const rr = rooms.map(r => { const rs = LIB.rooms[r.cls] || LIB.rooms.gen, a = r.w * r.d, hh = r.h || S.site.H, need = a * rs.btu * (rs.btu && hh > 2.5 ? 1 + Math.min(.1, .05 + (hh - 2.5) * .1) : 1); const have = eqs.filter(e => inRoom(r, e.x, e.y)).reduce((s, e) => s + (LIB.items[e.k].btu || 0) * (e.qty || 1), 0);
+      const vol = a * (r.h || S.site.H), cfmNeed = rs.ach ? vol * rs.ach / 60 * 35.315 : 0, cfmHave = eqs.filter(e => inRoom(r, e.x, e.y)).reduce((s, e) => s + (LIB.items[e.k].cfm || 0) * (e.qty || 1), 0);
+      return { r, rs, a, need, have, cfmNeed, cfmHave }; });
+    return { cnt, walls, opens, mep, kw, btu, fu, cfm, rr };
+  }
+  const fmt = (x, d = 0) => isFinite(x) ? Number(x).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }) : '–';
+  function boqRows() {
+    const A = analyse(), rows = [];
+    Object.entries(A.walls).forEach(([k, v]) => rows.push(['ผนัง', LIB.walls[k].name, fmt(v.area, 1), 'ตร.ม.', `ยาวรวม ${fmt(v.len, 1)} ม.`]));
+    Object.entries(A.opens).forEach(([k, v]) => rows.push(['ประตู/หน้าต่าง', k, v, 'ชุด', '']));
+    Object.entries(A.cnt).forEach(([k, v]) => { const s = LIB.items[k]; rows.push([(LIB.cats.find(c => c[0] === s.cat) || [, ''])[1], s.name, v, 'ชุด', [s.load ? s.load + ' kW' : '', s.btu ? fmt(s.btu) + ' BTU' : ''].filter(Boolean).join(' · ')]); });
+    Object.entries(A.mep).forEach(([k, v]) => { const [sy, sz] = k.split('|'); const s = LIB.systems[sy]; rows.push([s.grp, `${s.name} ${sz} มม.`, fmt(v * 1.1, 1), 'ม.', 'รวมเผื่อ 10%']); });
+    S.items.filter(i => i.type === 'room').forEach(r => rows.push(['ห้อง', r.name || (LIB.rooms[r.cls] || {}).name, fmt(r.w * r.d, 1), 'ตร.ม.', `${r2(r.w)}×${r2(r.d)} ม.`]));
+    return { rows, A };
+  }
+
+  // ---------- templates ----------
+  const T = {};
+  T.blank = () => blank();
+  T.house = () => { const s = { v: 1, name: 'บ้านชั้นเดียว 2 ห้องนอน', kind: 'house', site: { L: 12, W: 9, H: 2.8, grid: .1 }, items: [] }; S = s;
+    const R = (cls, name, x, y, w, d) => s.items.push({ id: nid('r'), type: 'room', cls, name, x, y, w, d, h: 2.6 });
+    R('living', 'ห้องนั่งเล่น', 0, 0, 6, 5); R('kitchen', 'ครัว', 6, 0, 3, 5); R('bed', 'ห้องนอน 1', 0, 5, 4, 4); R('bed', 'ห้องนอน 2', 4, 5, 4, 4); R('toilet', 'ห้องน้ำ', 8, 5, 2, 2.5); R('mech', 'ห้องเก็บของ', 8, 7.5, 2, 1.5); R('gen', 'ซักล้าง', 9, 0, 3, 5); R('gen', 'ระเบียงหลัง', 10, 5, 2, 4);
+    const Wl = (x1, y1, x2, y2, m = 'brick') => { const w = { id: nid('w'), type: 'wall', mat: m, t: LIB.walls[m].t, h: 2.8, x1, y1, x2, y2 }; s.items.push(w); return w; };
+    const O = (w, kind, pos, wd, h, sill = 0, swing = 'สวิง') => s.items.push({ id: nid('o'), type: 'open', kind, wall: w.id, pos, w: wd, h, sill, fire: false, swing });
+    const f = Wl(0, 0, 12, 0), rt = Wl(12, 0, 12, 9), bk = Wl(12, 9, 0, 9), lf = Wl(0, 9, 0, 0), mid = Wl(0, 5, 10, 5, 'gypsum'); Wl(4, 5, 4, 9, 'gypsum'); Wl(8, 5, 8, 9, 'gypsum'); const kt = Wl(6, 0, 6, 5, 'gypsum'), ld = Wl(9, 0, 9, 5, 'gypsum'); Wl(8, 7.5, 10, 7.5, 'gypsum'); const st = Wl(10, 5, 10, 9, 'gypsum');
+    O(f, 'door', 1.2, 1, 2.1); O(f, 'window', 4, 2, 1.2, .9); O(f, 'window', 7.5, 1.2, 1, 1.1); O(rt, 'door', 2.5, .9, 2.1); O(bk, 'window', 6, 1.6, 1.2, .9); O(bk, 'window', 10, 1.6, 1.2, .9); O(lf, 'window', 6.5, 1.8, 1.2, .9); O(mid, 'door', 3.4, .8, 2.1); O(mid, 'door', 4.7, .8, 2.1); O(mid, 'door', 8.45, .7, 2.1); O(kt, 'door', 2.5, 1.6, 2.1, 0, 'บานเลื่อน'); O(ld, 'door', 1.6, .8, 2.1); O(st, 'door', 3.3, .7, 2.1); O(st, 'window', 1.2, .5, .4, 1.9);
+    const E = (k, x, y, rot = 0, z) => s.items.push({ id: nid('e'), type: 'eq', k, x, y, rot, z: z ?? LIB.items[k].z });
+    E('wc', 9.6, 7.05, 0); E('basin', 8.35, 6.7, 90); E('shower', 9.45, 5.5); E('heater', 9.88, 5.4, 90); E('exfan', 9, 6.9); E('fd', 9, 5.6); E('sink', 7.2, .4); E('fridge', 6.5, 4.5); E('stove', 8.4, .4);
+    E('bed', 1.6, 7.9); E('bed', 6.6, 7.9); E('sofa', 3.6, .9); E('tv', 1.6, 4.9); E('washer', 11.5, .5); E('ac12', .2, 8, 90); E('ac12', 7.75, 7.6, 90); E('ac24', .2, 2.6, 90);
+    [[1.7, 2.5], [4.3, 2.5], [7.5, 1.6], [7.5, 3.6], [2, 7], [6, 7]].forEach(([x, y]) => E('panel', x, y, 0, 2.55)); E('dl', 9, 6.3); E('dl', 9, 8.2); E('dl', 10.5, 2.5); E('dl', 11, 7);
+    [[5.9, 1.2], [.1, 4.2], [6.1, 3.4], [3.9, 6], [.1, 6], [4.1, 6.2], [7.9, 6]].forEach(([x, y]) => E('outlet', x, y, 90)); E('outlet', 7.9, .1, 0, 1.15); E('outlet', 10.8, .1, 0, 1.15);
+    return s; };
+  T.factory = () => { const s = { v: 1, name: 'โรงงาน 40 × 24 ม.', kind: 'factory', site: { L: 40, W: 24, H: 9, grid: .5 }, items: [] }; S = s;
+    const Wl = (x1, y1, x2, y2, m = 'metal', h = 9) => s.items.push({ id: nid('w'), type: 'wall', mat: m, t: LIB.walls[m].t, h, x1, y1, x2, y2 });
+    Wl(0, 0, 40, 0); Wl(40, 0, 40, 24); Wl(40, 24, 0, 24); Wl(0, 24, 0, 0); Wl(28, 0, 28, 24, 'iso100'); Wl(28, 12, 40, 12, 'iso100'); Wl(0, 18, 12, 18, 'brick', 3.5); Wl(12, 18, 12, 24, 'brick', 3.5);
+    const R = (cls, name, x, y, w, d, h = 9) => s.items.push({ id: nid('r'), type: 'room', cls, name, x, y, w, d, h });
+    R('prod', 'ไลน์ผลิต', 0, 0, 28, 18); R('office', 'สำนักงาน', 0, 18, 12, 6, 3); R('store', 'คลังวัตถุดิบ', 28, 12, 12, 12); R('store', 'คลังสินค้า', 28, 0, 12, 12); R('gen', 'พื้นที่ส่วนกลาง', 12, 18, 16, 6);
+    const E = (k, x, y, rot = 0, z) => s.items.push({ id: nid('e'), type: 'eq', k, x, y, rot, z: z ?? LIB.items[k].z });
+    [4, 10, 16, 22].forEach(x => { E('machine', x, 5); E('machine', x, 12); }); E('conveyor', 14, 8.5); E('conveyor', 17, 8.5); E('mdb', 1, 16, 90); E('comp', 25, 16); E('dryer', 23, 16.5);
+    for (let x = 30; x <= 38; x += 2.7) [3, 7, 15, 19].forEach(y => E('rack', x, y)); E('dock', 34, -1.5);
+    for (let x = 4; x < 28; x += 6) for (let y = 3; y < 18; y += 6) E('hibay', x, y, 0, 8);
+    E('fhc', .2, 9, 90); E('fext', 27.6, 2); E('exit', 20, 0.05, 0, 2.6);
+    s.items.push({ id: nid('m'), type: 'mep', sys: 'tray', size: 300, z: 6, pts: [[1, 16], [1, 9], [26, 9]] });
+    s.items.push({ id: nid('m'), type: 'mep', sys: 'air', size: 32, z: 4.5, pts: [[25, 15], [25, 2], [3, 2]] });
+    return s; };
+  T.clean = () => { const s = { v: 1, name: 'คลีนรูม ISO 7 + Gowning', kind: 'cleanroom', site: { L: 16, W: 10, H: 3.5, grid: .1 }, items: [] }; S = s;
+    const Wl = (x1, y1, x2, y2, m = 'iso50', h = 3) => s.items.push({ id: nid('w'), type: 'wall', mat: m, t: LIB.walls[m].t, h, x1, y1, x2, y2 });
+    Wl(0, 0, 16, 0); Wl(16, 0, 16, 10); Wl(16, 10, 0, 10); Wl(0, 10, 0, 0); Wl(4, 0, 4, 10); Wl(0, 5, 4, 5);
+    const R = (cls, name, x, y, w, d) => s.items.push({ id: nid('r'), type: 'room', cls, name, x, y, w, d, h: 2.7 });
+    R('clean7', 'Production ISO 7', 4, 0, 12, 10); R('clean8', 'Gowning ISO 8', 0, 5, 4, 5); R('gen', 'Changing', 0, 0, 4, 5);
+    const E = (k, x, y, rot = 0, z) => s.items.push({ id: nid('e'), type: 'eq', k, x, y, rot, z: z ?? LIB.items[k].z });
+    for (let x = 5.5; x < 16; x += 2.2) for (let y = 1.5; y < 10; y += 2.4) E('ffu', x, y, 0, 2.7);
+    E('ffu', 2, 7.5, 0, 2.7); E('passbox', 4, 2.5, 90); E('shower2', 2, 5.6); E('lfh', 14.8, 8.5); E('bench', 9, 5); E('locker', 1, 1); [5, 10, 15].forEach(x => E('rgrille', x, 0.1, 0, .15));
+    s.items.push({ id: nid('m'), type: 'mep', sys: 'ra', size: 400, z: 3.2, pts: [[5, .5], [15, .5]] });
+    return s; };
+  T.rhenus = () => { const s = { v: 1, name: 'Rhenus DG2 (ตัวอย่าง)', kind: 'warehouse', site: { L: 52.5, W: 18, H: 10, grid: .5 }, items: [] }; S = s;
+    const Wl = (x1, y1, x2, y2, m = 'metal') => s.items.push({ id: nid('w'), type: 'wall', mat: m, t: LIB.walls[m].t, h: 10, x1, y1, x2, y2 });
+    Wl(0, 0, 52.5, 0); Wl(52.5, 0, 52.5, 18); Wl(52.5, 18, 0, 18); Wl(0, 18, 0, 0); Wl(40.5, 0, 40.5, 18, 'iso100'); Wl(40.5, 6, 52.5, 6, 'iso100'); Wl(40.5, 12, 52.5, 12, 'iso100');
+    const ws = s.items.filter(i => i.type === 'wall'), O = (w, pos, wd, h, fire) => s.items.push({ id: nid('o'), type: 'open', kind: 'door', wall: w.id, pos, w: wd, h, sill: 0, fire: !!fire, swing: wd < 1.5 ? 'สวิง' : 'บานเลื่อน' });
+    O(ws[4], 3.25, 3, 4); O(ws[4], 9.2, 3, 4, 1); O(ws[4], 15.1, 3, 4); O(ws[1], 10, 1, 2.1); O(ws[1], 2.8, 1, 2.1); O(ws[3], 14.4, 3.6, 4); O(ws[2], 31.2, 1, 2.1);
+    const R = (cls, name, x, y, w, d) => s.items.push({ id: nid('r'), type: 'room', cls, name, x, y, w, d, h: 10 });
+    R('store', 'Room DG2/1', 0, 0, 40.5, 18); R('store', 'Room DG2/5', 40.5, 12, 12, 6); R('dg', 'Room DG2/4', 40.5, 6, 12, 6); R('store', 'Air Room DG2/3', 40.5, 0, 12, 6);
+    const E = (k, x, y, rot = 0, z) => s.items.push({ id: nid('e'), type: 'eq', k, x, y, rot, z: z ?? LIB.items[k].z });
+    const row = (x0, x1, y) => { for (let x = x0 + 1.35; x <= x1 - 1.3; x += 2.7) if (!(y > 16 && Math.abs(x - 21.3) < 2.2)) E('rack', x, y); };
+    [17, 13, 11.3, 7.1, 5.5, 1].forEach(y => row(5.6, 32.9, y)); [17, 13.2].forEach(y => row(42, 52, y)); [11.25, 7.2].forEach(y => row(41.5, 52, y)); [5.5, 1].forEach(y => row(42, 52, y));
+    E('exdb', 41.6, 6.25); E('exac', 52.1, 9.2, 270); E('exlight', 44, 9, 0, 8); E('exlight', 49, 9, 0, 8); E('exsw', 40.4, 7.4, 90); E('fext', 40.8, 11.2);
+    return s; };
+
+  // ---------- reference (PDF / DWG / SKP underlay) ----------
+  let calCb = null, REF = null;
+  const refGroup = new THREE.Group(); scene.add(refGroup);
+  // REF.data: {tex, w, h} | {segs(Float32Array m, y up), sl, layers} | {prims:[{pos, idx, color, alpha}]}
+  function drawRef() {
+    while (refGroup.children.length) { const o = refGroup.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }
+    const m = S.ref; if (!m || !REF || m.vis === false) return;
+    const k = m.scale || 1, op = m.op ?? .7;
+    if (REF.img) {
+      const w = REF.w * k, h = REF.h * k, t = new THREE.TextureLoader().load(REF.img); t.anisotropy = 8;
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: op, depthWrite: false })); me.rotation.x = -Math.PI / 2; me.position.set(w / 2, .025, -h / 2); refGroup.add(me);
+    }
+    if (REF.segs && !REF.img) {
+      const by = new Map(), off = new Set(m.off || []);
+      for (let i = 0; i < REF.sl.length; i++) { const l = REF.sl[i]; if (off.has(l)) continue; let a = by.get(l); if (!a) by.set(l, a = []); const s = REF.segs, j = i * 4; a.push(s[j] * k, .03, -s[j + 1] * k, s[j + 2] * k, .03, -s[j + 3] * k); }
+      for (const [l, a] of by) { const c = (REF.layers[l] || {}).c || [60, 60, 60], lum = c[0] * .3 + c[1] * .59 + c[2] * .11, d = lum > 150 ? .55 : 1; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); refGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: new THREE.Color(c[0] / 255 * d, c[1] / 255 * d, c[2] / 255 * d), transparent: true, opacity: op }))); }
+    }
+    if (REF.prims) for (const p of REF.prims) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1)); g.computeVertexNormals(); const a = op * p.alpha;
+      const me = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(...p.color), side: m.name && /\.skp$/i.test(m.name) ? THREE.FrontSide : THREE.DoubleSide, transparent: a < 1, opacity: a, depthWrite: a > .95 })); me.scale.setScalar(k); refGroup.add(me); }
+    refGroup.position.set(m.x || 0, m.z || 0, -(m.y || 0));
+  }
+
+  // ---------- solids for export: world faces per item, metres, z up ----------
+  function solids() {
+    const keepCut = cutWalls, n = labels.length; cutWalls = false; const out = [];
+    for (const it of S.items) {
+      if (it.type === 'open') continue; const g = buildItem(it); if (!g) continue; g.updateMatrixWorld(true); const parts = [];
+      g.traverse(o => { if (!o.isMesh) return; const ge = o.geometry, P = ge.attributes.position, I = ge.index, F = [], v = i => { const q = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return [q.x, -q.z, q.y]; };
+        if (ge.type === 'BoxGeometry') for (let f = 0; f < 6; f++) F.push([v(f * 4), v(f * 4 + 2), v(f * 4 + 3), v(f * 4 + 1)]);
+        else if (ge.type === 'CylinderGeometry') { const s = ge.parameters.radialSegments, top = [], bot = []; for (let i = 0; i < s; i++) { const a = v(i), b = v(i + 1), c = v(s + 1 + i), d = v(s + 2 + i); F.push([a, c, d, b]); top.push(a); bot.unshift(c); } F.push(top, bot); }
+        else if (ge.type !== 'SphereGeometry') for (let i = 0; i < I.count; i += 3) F.push([v(I.getX(i)), v(I.getX(i + 1)), v(I.getX(i + 2))]);
+        if (F.length) parts.push({ faces: F, color: o.material.color.getHex(), alpha: o.material.opacity, curved: ge.type === 'CylinderGeometry' }); });
+      if (parts.length) out.push({ it, parts });
+      g.traverse(o => o.geometry && o.geometry.dispose());
+    }
+    cutWalls = keepCut; labels.length = n; return out;
+  }
+
+  // ---------- public API ----------
+  window.BE = {
+    fx: Object.assign(fx, { hemi, sun, P3, world, host }), groundPt, mutate(f) { commit(); f(S); sel = null; rebuild(); props(); }, nid, select(id) { sel = id; rebuild(); props(); }, r2, ST,
+    solids, wallLen, wallOpenings, mepLen, drawRef,
+    setRef(meta, data) { S.ref = meta || undefined; REF = data || null; if (!meta) delete S.ref; drawRef(); onChange(); }, refData: () => REF,
+    calibrate(f) { calCb = f; fit('top'); setTool('cal'); },
+    add(list) { commit(); for (const o of list) { const idm = nid(o.type[0]); if (o.tmp) list.forEach(q => { if (q.wall === o.tmp) q.wall = idm; }); o.id = idm; delete o.tmp; S.items.push(o); } rebuild(); props(); },
+    shot(kind, w, h) { const gl = fx.pause ? fx.pause() : null; const oc = cam, ot = ctl.target.clone(), op = cam.position.clone(), pr = R.getPixelRatio(), lay = [helpers.visible, refGroup.visible], bg = scene.background; helpers.visible = false; if (S.items.length) refGroup.visible = false; scene.background = new THREE.Color(0xffffff);
+      const { L, W, H } = S.site, c = P3(L / 2, W / 2, H / 3), r = Math.hypot(L, W, H) / 2, d = r / Math.sin(Math.PI / 8) * .8, v = new THREE.PerspectiveCamera(45, w / h, .1, 5000); v.position.copy(c).add(new THREE.Vector3(.62, .55, .72).normalize().multiplyScalar(d)); v.lookAt(c);
+      R.setPixelRatio(1); R.setSize(w, h, false); R.render(scene, v); const u = cv.toDataURL('image/jpeg', .92); scene.background = bg; [helpers.visible, refGroup.visible] = lay; R.setPixelRatio(pr); size(); gl && gl(); R.render(scene, cam); return u; },
+    get: () => S, set(d) { S = Object.assign(blank(), d || {}); S.site = Object.assign(blank().site, S.site || {}); sel = null; undo = []; redo = []; seq = S.items.length + 1; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
+    template(k) { S = blank(); seq = 1; const s = T[k](); S = s; sel = null; undo = []; redo = []; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
+    setTool, fit, undo: doUndo, redo: doRedo, rebuild, props, boqRows, analyse, fmt, esc,
+    setCut(v) { cutWalls = v; rebuild(); }, setXray(v) { xray = v; rebuild(); }, setLabels(v) { showLabels = v; rebuild(); },
+    onChange(f) { onChange = f; }, snapshot: () => R.domElement.toDataURL('image/jpeg', .9),
+    site(k, v) { commit(); S.site[k] = v; rebuild(); }
+  };
+  function toast(m) { const t = $('toast'); if (!t) return; t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+  window.BE.toast = toast;
+  document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+  setTool('sel'); rebuild(); props(); fit('iso');
+})();
