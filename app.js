@@ -4,7 +4,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const r2 = v => Math.round(v * 100) / 100;
   let S = blank(), seq = 1, sel = null, tool = 'sel', eqKey = 'wc', sysKey = 'cw', wallKey = 'iso100', roomKey = 'gen';
-  let draft = [], undo = [], redo = [], cutWalls = false, xray = false, showLabels = true, onChange = () => {};
+  let draft = [], undo = [], redo = [], cutWalls = false, xray = true, showLabels = true, onChange = () => {};
 
   function blank() { return { v: 1, name: 'โปรเจกต์ใหม่', kind: 'building', site: { L: 20, W: 12, H: 4, grid: 0.5 }, items: [] }; }
   const nid = p => { let id; do { id = p + (seq++); } while (S.items.some(i => i.id === id)); return id; };
@@ -52,8 +52,9 @@
     const fl = boxMesh(-1, -1, -.06, L + 1, W + 1, -.01, mat(0xcfd8d4)); fl.userData.ground = 1; world.add(fl);
     const grid = new THREE.GridHelper(Math.max(L, W) + 2, Math.round((Math.max(L, W) + 2) / 1), 0x9fb0a8, 0xbfcac5);
     grid.position.set((Math.max(L, W) + 2) / 2 - 1, 0, -(Math.max(L, W) + 2) / 2 + 1); world.add(grid);
+    const vis = zoneVis(); if (sel) { const q = S.items.find(i => i.id === sel); if (q && !vis(q)) { sel = null; setTimeout(props, 0); } }
     for (const it of S.items) {
-      const g = buildItem(it); if (!g) continue;
+      if (!vis(it)) continue; const g = buildItem(it); if (!g) continue;
       g.traverse(n => { n.userData.id = it.id; if (n.isMesh && sel === it.id) n.material = selMat; });
       world.add(g);
     }
@@ -61,13 +62,20 @@
     drawDraft();
     onChange();
   }
+  // ---------- เปิด/ปิดโซน (มุมมองเท่านั้น ไม่เปลี่ยนแบบ ไม่กระทบ Report และการคำนวณ) ----------
+  const hidZ = new Set(); // id ห้อง หรือ '-' = นอกห้อง
+  function zoneVis() {
+    if (!hidZ.size) return () => true; const rs = S.items.filter(i => i.type === 'room'), at = (x, y) => { const r = rs.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.d); return r ? r.id : '-'; }, on = id => !hidZ.has(id);
+    const wall = w => { const L = wallLen(w) || 1, nx = -(w.y2 - w.y1) / L * .3, ny = (w.x2 - w.x1) / L * .3, n = Math.max(2, Math.ceil(L)), z = new Set(); for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = w.x1 + (w.x2 - w.x1) * t, y = w.y1 + (w.y2 - w.y1) * t; z.add(at(x + nx, y + ny)); z.add(at(x - nx, y - ny)); } if (z.size > 1) z.delete('-'); return [...z].some(on); };
+    return i => i.type === 'room' ? on(i.id) : i.type === 'wall' ? wall(i) : i.type === 'eq' ? on(at(i.x, i.y)) : i.type === 'mep' ? i.pts.some((p, j) => { if (on(at(p[0], p[1]))) return true; const q = i.pts[j + 1]; if (!q) return false; for (let k = 1; k < 8; k++) if (on(at(p[0] + (q[0] - p[0]) * k / 8, p[1] + (q[1] - p[1]) * k / 8))) return true; return false; }) : true;
+  }
   function wallOpenings(w) { return S.items.filter(o => o.type === 'open' && o.wall === w.id).sort((a, b) => a.pos - b.pos); }
   function wallLen(w) { return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }
   function buildItem(it) {
     const g = new THREE.Group();
     if (it.type === 'wall') {
       const spec = LIB.walls[it.mat] || LIB.walls.brick, len = wallLen(it); if (len < .01) return null;
-      const H = cutWalls ? Math.min(1.2, it.h) : it.h, t = it.t || spec.t, m = stMat(it, spec.c, xray ? .12 : spec.a || (cutWalls ? 1 : .92));
+      const H = cutWalls ? Math.min(1.2, it.h) : it.h, t = it.t || spec.t, m = stMat(it, spec.c, xray ? .24 : spec.a || (cutWalls ? 1 : .92));
       const ang = Math.atan2(it.y2 - it.y1, it.x2 - it.x1);
       const seg = (a, b, z0, z1) => { if (b - a < .005 || z1 - z0 < .005) return; const me = new THREE.Mesh(new THREE.BoxGeometry(b - a, z1 - z0, t), m);
         const mid = (a + b) / 2; me.position.copy(P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, (z0 + z1) / 2)); me.rotation.y = ang; g.add(me);
@@ -79,7 +87,8 @@
         // leaf / glass
         if (!cutWalls || sill < 1.2) { const lm = o.kind === 'window' ? mat(0x93c5fd, .45) : mat(o.fire ? 0xb91c1c : 0x3b6db3, .8);
           const lf = new THREE.Mesh(new THREE.BoxGeometry(b - a, Math.min(top, H) - sill, Math.max(.03, t * .3)), lm); const mid = (a + b) / 2;
-          lf.position.copy(P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, (sill + Math.min(top, H)) / 2)); lf.rotation.y = ang; lf.userData.oid = o.id; g.add(lf); }
+          lf.position.copy(P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, (sill + Math.min(top, H)) / 2)); lf.rotation.y = ang; lf.userData.oid = o.id; g.add(lf);
+          if (showLabels && o.label) labels.push([o.label, P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, Math.min(top, H) + .2), 'eq']); }
         cur = b;
       }
       seg(cur, len, 0, H);
@@ -108,7 +117,7 @@
         const e = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x334155 })); e.position.copy(me.position); inner.add(e); }
       inner.rotation.y = -(it.rot || 0) * Math.PI / 180;
       g.add(inner); g.position.copy(P3(it.x, it.y, cutWalls && z > 1.5 ? .05 : z));
-      if (showLabels && (it.id === sel || sp.panel || it.label || !sp.ceil && !['outlet', 'switch', 'exsw', 'exout', 'fd', 'mh', 'emlight', 'exit', 'cdu'].includes(it.k))) labels.push([it.label || sp.name, P3(it.x, it.y, (cutWalls && z > 1.5 ? .05 : z) + h + .15), it.id === sel ? 'sel' : sp.panel ? 'pn' : 'eq']);
+      if (showLabels && (it.id === sel || sp.panel || it.label || !sp.ceil && !['rack', 'rccol', 'stcol', 'outlet', 'switch', 'exsw', 'exout', 'fd', 'mh', 'emlight', 'exit', 'cdu'].includes(it.k))) labels.push([it.label || sp.name, P3(it.x, it.y, (cutWalls && z > 1.5 ? .05 : z) + h + .15), it.id === sel ? 'sel' : sp.panel ? 'pn' : 'eq']);
       return g;
     }
     if (it.type === 'mep') {
@@ -262,7 +271,7 @@
   // ---------- properties panel ----------
   const FIELDS = {
     wall: [['mat', 'วัสดุ', 'wallsel'], ['t', 'หนา (ม.)'], ['h', 'สูง (ม.)'], ['x1', 'x1'], ['y1', 'y1'], ['x2', 'x2'], ['y2', 'y2']],
-    open: [['kind', 'ชนิด', 'opsel'], ['w', 'กว้าง (ม.)'], ['h', 'สูง (ม.)'], ['sill', 'ขอบล่าง (ม.)'], ['pos', 'ระยะจากต้นผนัง (ม.)'], ['fire', 'ประตูทนไฟ', 'chk'], ['swing', 'ลักษณะเปิด', 'text']],
+    open: [['kind', 'ชนิด', 'opsel'], ['w', 'กว้าง (ม.)'], ['h', 'สูง (ม.)'], ['sill', 'ขอบล่าง (ม.)'], ['pos', 'ระยะจากต้นผนัง (ม.)'], ['fire', 'ประตูทนไฟ', 'chk'], ['swing', 'ลักษณะเปิด', 'text'], ['label', 'ชื่อ/รหัส', 'text']],
     room: [['name', 'ชื่อห้อง', 'text'], ['cls', 'ประเภท', 'roomsel'], ['x', 'x'], ['y', 'y'], ['w', 'กว้าง (ม.)'], ['d', 'ยาว (ม.)'], ['h', 'สูงฝ้า (ม.)'], ['lux', 'เป้าหมาย lux'], ['mf', 'ค่าบำรุงรักษาแสง (MF)'], ['temp', 'อุณหภูมิ (°C)', 'text']],
     eq: [['label', 'ชื่อ/รหัส', 'text'], ['x', 'x'], ['y', 'y'], ['z', 'ระดับติดตั้ง (ม.)'], ['rot', 'หมุน (°)'], ['w', 'กว้าง'], ['d', 'ลึก'], ['h', 'สูง'], ['lm', 'ลูเมน (โคม)'], ['beam', 'มุมลำแสง (°)'], ['off', 'ปิดไฟดวงนี้', 'chk'], ['load', 'โหลด (kW)'], ['qty', 'จำนวน (นับ BOQ)']],
     mep: [['sys', 'ระบบ', 'syssel'], ['size', 'ขนาด (มม.)'], ['z', 'ระดับ (ม.)'], ['drop', 'ต่อลงปลายทาง', 'chk'], ['dropTo', 'ลงถึงระดับ (ม.)'], ['label', 'หมายเหตุ', 'text']]
@@ -410,17 +419,16 @@
     E('ffu', 2, 7.5, 0, 2.7); E('passbox', 4, 2.5, 90); E('shower2', 2, 5.6); E('lfh', 14.8, 8.5); E('bench', 9, 5); E('locker', 1, 1); [5, 10, 15].forEach(x => E('rgrille', x, 0.1, 0, .15));
     s.items.push({ id: nid('m'), type: 'mep', sys: 'ra', size: 400, z: 3.2, pts: [[5, .5], [15, .5]] });
     return s; };
-  T.rhenus = () => { const s = { v: 1, name: 'Rhenus DG2 (ตัวอย่าง)', kind: 'warehouse', site: { L: 52.5, W: 18, H: 10, grid: .5 }, items: [] }; S = s;
-    const Wl = (x1, y1, x2, y2, m = 'metal') => s.items.push({ id: nid('w'), type: 'wall', mat: m, t: LIB.walls[m].t, h: 10, x1, y1, x2, y2 });
-    Wl(0, 0, 52.5, 0); Wl(52.5, 0, 52.5, 18); Wl(52.5, 18, 0, 18); Wl(0, 18, 0, 0); Wl(40.5, 0, 40.5, 18, 'iso100'); Wl(40.5, 6, 52.5, 6, 'iso100'); Wl(40.5, 12, 52.5, 12, 'iso100');
+  T.dgwh = () => { const s = { v: 1, name: 'คลังสินค้า DG (ตัวอย่าง)', kind: 'warehouse', site: { L: 40, W: 18, H: 9, grid: .5 }, items: [] }; S = s;
+    const Wl = (x1, y1, x2, y2, m = 'metal') => s.items.push({ id: nid('w'), type: 'wall', mat: m, t: LIB.walls[m].t, h: 9, x1, y1, x2, y2 });
+    Wl(0, 0, 40, 0); Wl(40, 0, 40, 18); Wl(40, 18, 0, 18); Wl(0, 18, 0, 0); Wl(30, 0, 30, 18, 'iso100'); Wl(30, 9, 40, 9, 'iso100');
     const ws = s.items.filter(i => i.type === 'wall'), O = (w, pos, wd, h, fire) => s.items.push({ id: nid('o'), type: 'open', kind: 'door', wall: w.id, pos, w: wd, h, sill: 0, fire: !!fire, swing: wd < 1.5 ? 'สวิง' : 'บานเลื่อน' });
-    O(ws[4], 3.25, 3, 4); O(ws[4], 9.2, 3, 4, 1); O(ws[4], 15.1, 3, 4); O(ws[1], 10, 1, 2.1); O(ws[1], 2.8, 1, 2.1); O(ws[3], 14.4, 3.6, 4); O(ws[2], 31.2, 1, 2.1);
-    const R = (cls, name, x, y, w, d) => s.items.push({ id: nid('r'), type: 'room', cls, name, x, y, w, d, h: 10 });
-    R('store', 'Room DG2/1', 0, 0, 40.5, 18); R('store', 'Room DG2/5', 40.5, 12, 12, 6); R('dg', 'Room DG2/4', 40.5, 6, 12, 6); R('store', 'Air Room DG2/3', 40.5, 0, 12, 6);
+    O(ws[4], 4.5, 3, 4); O(ws[4], 13.5, 3, 4, 1); O(ws[1], 13.5, 1, 2.1); O(ws[3], 9, 4, 4); O(ws[2], 25, 1, 2.1);
+    const R = (cls, name, x, y, w, d) => s.items.push({ id: nid('r'), type: 'room', cls, name, x, y, w, d, h: 9 });
+    R('store', 'คลังทั่วไป', 0, 0, 30, 18); R('dg', 'ห้องสารอันตราย (DG)', 30, 9, 10, 9); R('store', 'พื้นที่รับสินค้า', 30, 0, 10, 9);
     const E = (k, x, y, rot = 0, z) => s.items.push({ id: nid('e'), type: 'eq', k, x, y, rot, z: z ?? LIB.items[k].z });
-    const row = (x0, x1, y) => { for (let x = x0 + 1.35; x <= x1 - 1.3; x += 2.7) if (!(y > 16 && Math.abs(x - 21.3) < 2.2)) E('rack', x, y); };
-    [17, 13, 11.3, 7.1, 5.5, 1].forEach(y => row(5.6, 32.9, y)); [17, 13.2].forEach(y => row(42, 52, y)); [11.25, 7.2].forEach(y => row(41.5, 52, y)); [5.5, 1].forEach(y => row(42, 52, y));
-    E('exdb', 41.6, 6.25); E('exac', 52.1, 9.2, 270); E('exlight', 44, 9, 0, 8); E('exlight', 49, 9, 0, 8); E('exsw', 40.4, 7.4, 90); E('fext', 40.8, 11.2);
+    [1.2, 5.6, 6.8, 11.2, 12.4].forEach(y => { for (let x = 5; x <= 24; x += 2.7) E('rack', x, y); }); [10.2, 16.8].forEach(y => { for (let x = 33; x <= 37; x += 2.7) E('rack', x, y); });
+    E('exac', 39.7, 11.8, 270); E('exlight', 35, 13.5, 0, 7); E('fext', 29.6, 11);
     return s; };
 
   // ---------- reference (PDF / DWG / SKP underlay) ----------
@@ -471,9 +479,10 @@
     shot(kind, w, h) { const gl = fx.pause ? fx.pause() : null; const oc = cam, ot = ctl.target.clone(), op = cam.position.clone(), pr = R.getPixelRatio(), lay = [helpers.visible, refGroup.visible], bg = scene.background; helpers.visible = false; if (S.items.length) refGroup.visible = false; scene.background = new THREE.Color(0xffffff);
       const { L, W, H } = S.site, c = P3(L / 2, W / 2, H / 3), r = Math.hypot(L, W, H) / 2, d = r / Math.sin(Math.PI / 8) * .8, v = new THREE.PerspectiveCamera(45, w / h, .1, 5000); v.position.copy(c).add(new THREE.Vector3(.62, .55, .72).normalize().multiplyScalar(d)); v.lookAt(c);
       R.setPixelRatio(1); R.setSize(w, h, false); R.render(scene, v); const u = cv.toDataURL('image/jpeg', .92); scene.background = bg; [helpers.visible, refGroup.visible] = lay; R.setPixelRatio(pr); size(); gl && gl(); R.render(scene, cam); return u; },
-    get: () => S, set(d) { S = Object.assign(blank(), d || {}); S.site = Object.assign(blank().site, S.site || {}); sel = null; undo = []; redo = []; seq = S.items.length + 1; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
-    template(k) { S = blank(); seq = 1; const s = T[k](); S = s; sel = null; undo = []; redo = []; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
+    get: () => S, set(d) { S = Object.assign(blank(), d || {}); S.site = Object.assign(blank().site, S.site || {}); sel = null; hidZ.clear(); undo = []; redo = []; seq = S.items.length + 1; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
+    template(k) { S = blank(); hidZ.clear(); seq = 1; const s = T[k](); S = s; sel = null; undo = []; redo = []; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
     setTool, fit, undo: doUndo, redo: doRedo, rebuild, props, boqRows, analyse, fmt, esc,
+    zones: () => hidZ, setZones(ids) { hidZ.clear(); ids.forEach(i => hidZ.add(i)); rebuild(); },
     setCut(v) { cutWalls = v; rebuild(); }, setXray(v) { xray = v; rebuild(); }, setLabels(v) { showLabels = v; rebuild(); },
     onChange(f) { onChange = f; }, snapshot: () => R.domElement.toDataURL('image/jpeg', .9),
     site(k, v) { commit(); S.site[k] = v; rebuild(); }
