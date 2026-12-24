@@ -263,8 +263,8 @@
   const FIELDS = {
     wall: [['mat', 'วัสดุ', 'wallsel'], ['t', 'หนา (ม.)'], ['h', 'สูง (ม.)'], ['x1', 'x1'], ['y1', 'y1'], ['x2', 'x2'], ['y2', 'y2']],
     open: [['kind', 'ชนิด', 'opsel'], ['w', 'กว้าง (ม.)'], ['h', 'สูง (ม.)'], ['sill', 'ขอบล่าง (ม.)'], ['pos', 'ระยะจากต้นผนัง (ม.)'], ['fire', 'ประตูทนไฟ', 'chk'], ['swing', 'ลักษณะเปิด', 'text']],
-    room: [['name', 'ชื่อห้อง', 'text'], ['cls', 'ประเภท', 'roomsel'], ['x', 'x'], ['y', 'y'], ['w', 'กว้าง (ม.)'], ['d', 'ยาว (ม.)'], ['h', 'สูงฝ้า (ม.)'], ['lux', 'เป้าหมาย lux'], ['temp', 'อุณหภูมิ (°C)', 'text']],
-    eq: [['label', 'ชื่อ/รหัส', 'text'], ['x', 'x'], ['y', 'y'], ['z', 'ระดับติดตั้ง (ม.)'], ['rot', 'หมุน (°)'], ['w', 'กว้าง'], ['d', 'ลึก'], ['h', 'สูง'], ['lm', 'ลูเมน (โคม)'], ['off', 'ปิดไฟดวงนี้', 'chk'], ['load', 'โหลด (kW)'], ['qty', 'จำนวน (นับ BOQ)']],
+    room: [['name', 'ชื่อห้อง', 'text'], ['cls', 'ประเภท', 'roomsel'], ['x', 'x'], ['y', 'y'], ['w', 'กว้าง (ม.)'], ['d', 'ยาว (ม.)'], ['h', 'สูงฝ้า (ม.)'], ['lux', 'เป้าหมาย lux'], ['mf', 'ค่าบำรุงรักษาแสง (MF)'], ['temp', 'อุณหภูมิ (°C)', 'text']],
+    eq: [['label', 'ชื่อ/รหัส', 'text'], ['x', 'x'], ['y', 'y'], ['z', 'ระดับติดตั้ง (ม.)'], ['rot', 'หมุน (°)'], ['w', 'กว้าง'], ['d', 'ลึก'], ['h', 'สูง'], ['lm', 'ลูเมน (โคม)'], ['beam', 'มุมลำแสง (°)'], ['off', 'ปิดไฟดวงนี้', 'chk'], ['load', 'โหลด (kW)'], ['qty', 'จำนวน (นับ BOQ)']],
     mep: [['sys', 'ระบบ', 'syssel'], ['size', 'ขนาด (มม.)'], ['z', 'ระดับ (ม.)'], ['drop', 'ต่อลงปลายทาง', 'chk'], ['dropTo', 'ลงถึงระดับ (ม.)'], ['label', 'หมายเหตุ', 'text']]
   };
   const ST = { new: { name: 'งานใหม่' }, exist: { name: 'ของเดิม' }, mod: { name: 'ปรับปรุง/ย้าย' }, demo: { name: 'รื้อถอน' } };
@@ -276,7 +276,7 @@
     const sp = it.type === 'eq' ? LIB.items[it.k] : null;
     const title = { wall: 'ผนัง', open: it.kind === 'window' ? 'หน้าต่าง' : 'ประตู', room: 'ห้อง', eq: sp ? sp.name : 'อุปกรณ์', mep: 'แนวท่อ/ราง' }[it.type];
     let len = ''; if (it.type === 'wall') len = ` · ยาว ${r2(wallLen(it))} ม.`; if (it.type === 'mep') len = ` · ยาว ${r2(mepLen(it))} ม.`; if (it.type === 'room') len = ` · ${r2(it.w * it.d)} ตร.ม.`;
-    el.innerHTML = `<h3>${esc(title)}<small>${esc(it.id)}${len}</small></h3><div class="pf">` + FIELDS[it.type].filter(([f]) => !(it.type === 'eq' && !(sp && sp.lm) && (f === 'lm' || f === 'off'))).map(([f, l, k]) => {
+    el.innerHTML = `<h3>${esc(title)}<small>${esc(it.id)}${len}</small></h3><div class="pf">` + FIELDS[it.type].filter(([f]) => !(it.type === 'eq' && !(sp && sp.lm) && (f === 'lm' || f === 'off' || f === 'beam'))).map(([f, l, k]) => {
       const val = it[f] ?? (sp && sp[f] !== undefined ? sp[f] : it.type === 'room' && f === 'lux' ? (LIB.rooms[it.cls] || {}).lux : '');
       if (k === 'wallsel') return `<label>${l}<select data-f="${f}">${opts(LIB.walls, it[f])}</select></label>`;
       if (k === 'roomsel') return `<label>${l}<select data-f="${f}">${opts(LIB.rooms, it[f])}</select></label>`;
@@ -285,7 +285,7 @@
       if (k === 'opsel') return `<label>${l}<select data-f="${f}"><option value="door"${it.kind === 'door' ? ' selected' : ''}>ประตู</option><option value="window"${it.kind === 'window' ? ' selected' : ''}>หน้าต่าง</option></select></label>`;
       if (k === 'chk') return `<label class="ck"><input type="checkbox" data-f="${f}"${it[f] ? ' checked' : ''}> ${l}</label>`;
       return `<label>${l}<input data-f="${f}" ${k === 'text' ? 'type="text"' : 'type="number" step="0.05" inputmode="decimal"'} value="${esc(val)}"></label>`;
-    }).join('') + `</div><div class="row"><button id="pDup">ทำซ้ำ</button>${it.type === 'eq' ? '<button id="pRot">หมุน 90°</button>' : ''}<button id="pDel" class="dang">ลบ</button></div>`;
+    }).join('') + `</div>${sp && sp.spec ? `<p class="note">${esc(sp.spec)}</p>` : ''}<div class="row"><button id="pDup">ทำซ้ำ</button>${it.type === 'eq' ? '<button id="pRot">หมุน 90°</button>' : ''}<button id="pDel" class="dang">ลบ</button></div>`;
     el.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('change', () => {
       commit(); const f = inp.dataset.f; let v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? parseFloat(inp.value) : inp.value;
       if (inp.type === 'number' && !isFinite(v)) v = undefined;
