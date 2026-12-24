@@ -10,7 +10,7 @@
   const next = i => AT.find(a => a >= i - .01) || AT[AT.length - 1];
   const RHO = .0225; // Ω·mm²/m ที่ 70°C
   const sp = i => LIB.items[i.k] || {}, dim = (i, k) => i[k] ?? sp(i)[k] ?? 0, box = i => { const w = dim(i, 'w'), d = dim(i, 'd'), q = abs(Math.round((i.rot || 0) / 90)) % 2; return q ? [d, w] : [w, d]; };
-  const roomOf = (S, x, y) => S.items.find(r => r.type === 'room' && x >= r.x - .01 && x <= r.x + r.w + .01 && y >= r.y - .01 && y <= r.y + r.d + .01);
+  const roomOf = (S, x, y) => S.items.find(r => r.type === 'room' && LIB.geo.in(r, x, y, .01));
   const man = (a, b) => abs(a[0] - b[0]) + abs(a[1] - b[1]);
 
   function size(P3, amps, min, at, len, lim) { // เลือกสาย: รับกระแสเบรกเกอร์ได้ และแรงดันตกไม่เกิน lim %
@@ -25,8 +25,8 @@
         const wl = walls.find(q => ax === 'x' ? abs(q.y1 - q.y2) < .02 && abs(q.y1 - fx) < .2 && Math.min(q.x1, q.x2) <= a0 + .5 && Math.max(q.x1, q.x2) >= a1 - .5 : abs(q.x1 - q.x2) < .02 && abs(q.x1 - fx) < .2 && Math.min(q.y1, q.y2) <= a0 + .5 && Math.max(q.y1, q.y2) >= a1 - .5);
         const cand = wl ? [wl] : walls.filter(q => ax === 'x' ? abs(q.y1 - q.y2) < .02 && abs(q.y1 - fx) < .2 : abs(q.x1 - q.x2) < .02 && abs(q.x1 - fx) < .2); if (!cand.length || wl && wl.mat === 'glass') continue;
         for (let p = a0 + w / 2 + .15; p <= a1 - w / 2 - .15; p += .25) { const W = cand.find(q => { const u = ax === 'x' ? [q.x1, q.x2] : [q.y1, q.y2]; return Math.min(...u) <= p - w / 2 && Math.max(...u) >= p + w / 2; }); if (!W) continue;
-          const off = (W.t || .1) / 2 + d / 2 + .01, x = ax === 'x' ? p : W.x1 + dir * off, y = ax === 'x' ? W.y1 + dir * off : p, along = ax === 'x' ? abs(p - W.x1) : abs(p - W.y1);
-          if (S.items.some(q => q.type === 'open' && q.wall === W.id && abs(q.pos - along) < q.w / 2 + w / 2 + .15)) continue;
+          const off = (W.t || .1) / 2 + d / 2 + .01, x = ax === 'x' ? p : W.x1 + dir * off, y = ax === 'x' ? W.y1 + dir * off : p, inp = r.poly && !LIB.geo.in(r, x, y), along = ax === 'x' ? abs(p - W.x1) : abs(p - W.y1);
+          if (inp) continue; if (S.items.some(q => q.type === 'open' && q.wall === W.id && abs(q.pos - along) < q.w / 2 + w / 2 + .15)) continue;
           const cl = o.clear ?? 1, bx = ax === 'x' ? [p - Math.max(w, .9) / 2, Math.min(y, y + dir * cl), p + Math.max(w, .9) / 2, Math.max(y, y + dir * cl)] : [Math.min(x, x + dir * cl), p - Math.max(w, .9) / 2, Math.max(x, x + dir * cl), p + Math.max(w, .9) / 2];
           if (eqs.some(e => { const [ew, ed] = box(e); return e.x + ew / 2 > bx[0] + .02 && e.x - ew / 2 < bx[2] - .02 && e.y + ed / 2 > bx[1] + .02 && e.y - ed / 2 < bx[3] - .02; })) continue;
           if (eqs.some(e => sp(e).fu && man([e.x, e.y], [x, y]) < 1.2)) continue;
@@ -98,7 +98,7 @@
   // ================= ประปา/สุขาภิบาล =================
   function water(S) { const log = [], warn = []; S.items = S.items.filter(i => i.auto !== 'water'); const add = o => { const it = { id: BE.nid(o.type[0]), auto: 'water', ...o }; S.items.push(it); return it; };
     const fx = S.items.filter(i => i.type === 'eq' && sp(i).fu && i.st !== 'demo'); if (!fx.length) return { ok: false, msg: 'ยังไม่มีสุขภัณฑ์หรือเครื่องใช้น้ำในโมเดล' }; const Z = levels(S), H = S.site.H, { L, W } = S.site;
-    for (const r of S.items.filter(i => i.type === 'room' && i.cls === 'toilet')) if (!S.items.some(i => i.type === 'eq' && i.k === 'fd' && roomOf(S, i.x, i.y) === r)) { const sh = fx.find(i => i.k === 'shower' && roomOf(S, i.x, i.y) === r); add({ type: 'eq', k: 'fd', x: r2(sh ? sh.x : r.x + r.w / 2), y: r2(sh ? sh.y : r.y + r.d / 2), z: 0 }); log.push(`เพิ่มท่อระบายพื้น (FD) ใน ${r.name || 'ห้องน้ำ'}`); }
+    for (const r of S.items.filter(i => i.type === 'room' && i.cls === 'toilet')) if (!S.items.some(i => i.type === 'eq' && i.k === 'fd' && roomOf(S, i.x, i.y) === r)) { const sh = fx.find(i => i.k === 'shower' && roomOf(S, i.x, i.y) === r); add({ type: 'eq', k: 'fd', x: r2(sh ? sh.x : LIB.geo.mid(r)[0]), y: r2(sh ? sh.y : LIB.geo.mid(r)[1]), z: 0 }); log.push(`เพิ่มท่อระบายพื้น (FD) ใน ${r.name || 'ห้องน้ำ'}`); }
     const pan = S.items.filter(i => i.type === 'eq' && sp(i).panel).map(i => [i.x, i.y]), doors = S.items.filter(i => i.type === 'open' && i.kind === 'door').map(o => { const w = S.items.find(i => i.id === o.wall); if (!w) return [1e9, 0]; const l = BE.wallLen(w); return [w.x1 + (w.x2 - w.x1) * o.pos / l, w.y1 + (w.y2 - w.y1) * o.pos / l]; });
     const out = S.items.filter(i => i.type === 'wall'), ex = [Math.min(0, ...out.flatMap(w => [w.x1, w.x2])), Math.min(0, ...out.flatMap(w => [w.y1, w.y2])), Math.max(L, ...out.flatMap(w => [w.x1, w.x2])), Math.max(W, ...out.flatMap(w => [w.y1, w.y2]))];
     const ring = (o, t, avoid = []) => { const c = []; for (let x = ex[0] + 1; x <= ex[2] - 1; x += .5) c.push([x, ex[1] - o], [x, ex[3] + o]); for (let y = ex[1] + 1; y <= ex[3] - 1; y += .5) c.push([ex[0] - o, y], [ex[2] + o, y]); return c.map(p => ({ p, c: t.reduce((s, q) => s + man(p, q), 0) / t.length + (doors.some(d => man(d, p) < o + 1.2) ? 40 : 0) + (avoid.some(a => man(a, p) < 5) ? 60 : 0) })).sort((a, b) => a.c - b.c)[0].p.map(r2); };

@@ -155,3 +155,39 @@ window.BLIB = {
     mech:  { name: 'ห้องเครื่อง', btu: 0, lux: 200, c: 0xe2e8f0 }
   }
 };
+// ---------- รูปทรงห้อง: poly เป็นสัดส่วน 0–1 ของกรอบ x,y,w,d (ไม่มี poly = สี่เหลี่ยม) ----------
+(function () {
+  const PI = Math.PI, arc = (cx, cy, r, a0, a1, n) => [...Array(n + 1)].map((_, i) => { const a = (a0 + (a1 - a0) * i / n) * PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+  const U = (...p) => (w, d) => p.map(q => [q[0] * w, q[1] * d]), seg = l => Math.max(12, Math.min(48, Math.round(l / 1.3 / 4) * 4));
+  const G = {
+    shapes: {
+      rect: { name: 'สี่เหลี่ยม', f: U([0, 0], [1, 0], [1, 1], [0, 1]) },
+      circle: { name: 'วงกลม', ar: 1, f: (w, d) => { const n = seg(PI * w); return [...Array(n)].map((_, i) => { const a = i / n * 2 * PI; return [w / 2 + w / 2 * Math.cos(a), d / 2 + d / 2 * Math.sin(a)]; }); } },
+      oval: { name: 'วงรี', f: (w, d) => { const n = seg(PI * (w + d) / 2); return [...Array(n)].map((_, i) => { const a = i / n * 2 * PI; return [w / 2 + w / 2 * Math.cos(a), d / 2 + d / 2 * Math.sin(a)]; }); } },
+      half: { name: 'ครึ่งวงกลม', ar: .5, f: (w, d) => arc(w / 2, 0, w / 2, 0, 180, Math.round(seg(PI * w) / 2)).map(p => [p[0], Math.max(0, p[1]) * d / (w / 2)]) },
+      tri: { name: 'สามเหลี่ยม', ar: .866, f: U([0, 0], [1, 0], [.5, 1]) },
+      pent: { name: 'ห้าเหลี่ยม', ar: .951, f: U([.191, 0], [.809, 0], [1, .618], [.5, 1], [0, .618]) },
+      hex: { name: 'หกเหลี่ยม', ar: .866, f: U([.25, 0], [.75, 0], [1, .5], [.75, 1], [.25, 1], [0, .5]) },
+      oct: { name: 'แปดเหลี่ยม', ar: 1, f: U([.293, 0], [.707, 0], [1, .293], [1, .707], [.707, 1], [.293, 1], [0, .707], [0, .293]) },
+      L: { name: 'ตัว L', f: U([0, 0], [1, 0], [1, .5], [.5, .5], [.5, 1], [0, 1]) },
+      T: { name: 'ตัว T', f: U([.3, 0], [.7, 0], [.7, .55], [1, .55], [1, 1], [0, 1], [0, .55], [.3, .55]) },
+      U: { name: 'ตัว U', f: U([0, 0], [1, 0], [1, 1], [.7, 1], [.7, .4], [.3, .4], [.3, 1], [0, 1]) },
+      trap: { name: 'คางหมู', f: U([0, 0], [1, 0], [.8, 1], [.2, 1]) },
+      cham: { name: 'ตัดมุม', f: (w, d) => { const c = Math.min(w, d) * .22; return [[c, 0], [w - c, 0], [w, c], [w, d - c], [w - c, d], [c, d], [0, d - c], [0, c]]; } },
+      round: { name: 'มุมโค้ง', f: (w, d) => { const r = Math.min(w, d) * .25; return [...arc(w - r, r, r, -90, 0, 4), ...arc(w - r, d - r, r, 0, 90, 4), ...arc(r, d - r, r, 90, 180, 4), ...arc(r, r, r, 180, 270, 4)]; } },
+      free: { name: 'วาดเอง' }
+    },
+    pts: r => r.poly ? r.poly.map(p => [r.x + p[0] * r.w, r.y + p[1] * r.d]) : [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.d], [r.x, r.y + r.d]],
+    sarea: P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2,
+    area: r => !r.poly ? r.w * r.d : r.shape === 'circle' || r.shape === 'oval' ? PI / 4 * r.w * r.d : Math.abs(G.sarea(G.pts(r))),
+    per: r => { if (!r.poly) return 2 * (r.w + r.d); const P = G.pts(r); return P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0); },
+    dist: (P, x, y) => { let m = 1e9; P.forEach((a, i) => { const b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); }); return m; },
+    in(r, x, y, tol = 0) { if (x < r.x - tol || x > r.x + r.w + tol || y < r.y - tol || y > r.y + r.d + tol) return false; if (!r.poly) return true; const P = G.pts(r); let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c || tol > 0 && G.dist(P, x, y) <= tol; },
+    // จุดกลางที่อยู่ในห้องแน่นอน (ใช้วางป้ายชื่อ)
+    mid(r) { const c = [r.x + r.w / 2, r.y + r.d / 2]; if (!r.poly) return c; const P = G.pts(r); if (G.in(r, ...c) && G.dist(P, ...c) > Math.min(r.w, r.d) * .15) return c; let b = c, m = -1; for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) { const x = r.x + r.w * i / 16, y = r.y + r.d * j / 16; if (!G.in(r, x, y)) continue; const q = G.dist(P, x, y); if (q > m) { m = q; b = [x, y]; } } return b; },
+    // ตั้งรูปห้องจากจุดจริง
+    set(r, P, shape) { if (G.sarea(P) < 0) P = P.slice().reverse(); const X = P.map(p => p[0]), Y = P.map(p => p[1]), f = v => Math.round(v * 1000) / 1000, k = v => Math.round(v * 1e5) / 1e5; r.x = f(Math.min(...X)); r.y = f(Math.min(...Y)); r.w = f(Math.max(...X) - r.x); r.d = f(Math.max(...Y) - r.y); if (shape === 'rect') { delete r.poly; delete r.shape; } else { r.poly = P.map(p => [k((p[0] - r.x) / r.w), k((p[1] - r.y) / r.d)]); r.shape = shape || 'free'; } return r; },
+    cross(P) { const n = P.length, o = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (!i && j === n - 1) continue; const a = P[i], b = P[(i + 1) % n], c = P[j], d = P[(j + 1) % n]; if (o(a, b, c) * o(a, b, d) < -1e-9 && o(c, d, a) * o(c, d, b) < -1e-9) return true; } return false; }
+  };
+  window.BLIB.geo = G;
+})();
