@@ -72,8 +72,10 @@ aside section{margin-bottom:18px}
 #props h3 small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 #toolOpts label+label{margin-top:8px}
 .lib h4{font-size:13px;margin:12px 0 4px;color:var(--mut)}
-.lib button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin-bottom:4px}
-.lib i{width:14px;height:14px;border-radius:3px;border:1px solid #0003;flex:none}
+.lg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lib [hidden]{display:none}
+.lib button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;text-align:center;font-size:12.5px;line-height:1.35;min-width:0}.lib button span{overflow-wrap:anywhere}
+.lib img,.pvw{background:#f3f6f5;border-radius:6px;display:block}.lib img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain}.pvw{width:100%;height:auto;aspect-ratio:232/150;object-fit:contain;margin-bottom:6px}
+#eqI{margin-bottom:10px}.hgt{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin:8px 0}.hgt .hr{display:grid;grid-template-columns:1fr 84px;gap:8px;align-items:center;margin:4px 0}.hgt input[type=range]{padding:0}.hgt .row button{min-height:34px;padding:4px 8px;font-size:13px}.hgt .note{margin:6px 0 0}
 #gate{position:fixed;inset:0;background:#e4ebe8;display:grid;place-items:center;padding:16px;z-index:20;overflow:auto}#gate[hidden]{display:none}
 #gate form,#gate .gw{background:#fff;border-radius:12px;padding:24px;width:min(380px,100%);display:grid;gap:12px}#gate img{height:52px;justify-self:center}#gate h1{font-size:20px;text-align:center}#gate p{text-align:center}#gate .err:empty{display:none}#gate [hidden]{display:none}
 #mod{position:fixed;inset:0;background:#04140dbb;display:grid;place-items:center;padding:16px;z-index:10}
@@ -147,13 +149,14 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="lib.js?v=8"></script>
-<script src="app.js?v=8"></script>
-<script src="light.js?v=8"></script>
-<script src="mep.js?v=8"></script>
-<script src="report.js?v=8"></script>
-<script src="io.js?v=8"></script>
-<script src="agent.js?v=8"></script>
+<script src="lib.js?v=9"></script>
+<script src="models.js?v=9"></script>
+<script src="app.js?v=9"></script>
+<script src="light.js?v=9"></script>
+<script src="mep.js?v=9"></script>
+<script src="report.js?v=9"></script>
+<script src="io.js?v=9"></script>
+<script src="agent.js?v=9"></script>
 <script>
 {
 const $=i=>document.getElementById(i),BE=window.BE,esc=BE.esc,fmt=BE.fmt,toast=BE.toast;

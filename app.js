@@ -45,7 +45,7 @@
   // ---------- build scene from S ----------
   const labels = [];
   function rebuild() {
-    while (world.children.length) { const o = world.children.pop(); o.traverse(n => { if (n.geometry) n.geometry.dispose(); }); }
+    while (world.children.length) { const o = world.children.pop(); o.traverse(n => { if (n.geometry && !n.geometry.userData.keep) n.geometry.dispose(); }); }
     labels.length = 0;
     const { L, W } = S.site;
     // site floor + grid
@@ -55,7 +55,8 @@
     const vis = zoneVis(); if (sel) { const q = S.items.find(i => i.id === sel); if (q && !vis(q)) { sel = null; setTimeout(props, 0); } }
     for (const it of S.items) {
       if (!vis(it)) continue; const g = buildItem(it); if (!g) continue;
-      g.traverse(n => { n.userData.id = it.id; if (n.isMesh && sel === it.id) n.material = selMat; });
+      g.traverse(n => { n.userData.id = it.id; if (n.isMesh && sel === it.id && it.type !== 'eq') n.material = selMat; });
+      if (it.type === 'eq' && it.id === sel && !cutWalls) { const sp = LIB.items[it.k], z = it.z ?? sp.z; if (Math.abs(z) > .02) labels.push([`สูงจากพื้น ${r2(z).toFixed(2)} ม.`, P3(it.x, it.y, z / 2), 'sel']); }
       world.add(g);
     }
     fx.after && fx.after();
@@ -69,6 +70,12 @@
     const wall = w => { const L = wallLen(w) || 1, nx = -(w.y2 - w.y1) / L * .3, ny = (w.x2 - w.x1) / L * .3, n = Math.max(2, Math.ceil(L)), z = new Set(); for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = w.x1 + (w.x2 - w.x1) * t, y = w.y1 + (w.y2 - w.y1) * t; z.add(at(x + nx, y + ny)); z.add(at(x - nx, y - ny)); } if (z.size > 1) z.delete('-'); return [...z].some(on); };
     return i => i.type === 'room' ? on(i.id) : i.type === 'wall' ? wall(i) : i.type === 'eq' ? on(at(i.x, i.y)) : i.type === 'mep' ? i.pts.some((p, j) => { if (on(at(p[0], p[1]))) return true; const q = i.pts[j + 1]; if (!q) return false; for (let k = 1; k < 8; k++) if (on(at(p[0] + (q[0] - p[0]) * k / 8, p[1] + (q[1] - p[1]) * k / 8))) return true; return false; }) : true;
   }
+  // ---------- อุปกรณ์: หันหลังเข้าผนัง, กรอบและเส้นบอกระดับของชิ้นที่เลือก ----------
+  const GREY = new THREE.Color(0x9aa39f), edgeMat = new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: .4 }), pinkMat = new THREE.LineBasicMaterial({ color: 0xff2d7a, depthTest: false, transparent: true }); edgeMat.userData.keep = pinkMat.userData.keep = 1;
+  function backFlip(it, w, d) { if (!BMD.BACK.has(it.k)) return 0; const a = (it.rot || 0) * Math.PI / 180, bx = Math.sin(a), by = Math.cos(a), gap = s => { let m = 9; for (const q of S.items) { if (q.type !== 'wall') continue; const ex = q.x2 - q.x1, ey = q.y2 - q.y1, den = s * (bx * ey - by * ex); if (Math.abs(den) < 1e-6) continue; const rx = q.x1 - it.x, ry = q.y1 - it.y, t = (rx * ey - ry * ex) / den, u = s * (rx * by - ry * bx) / den; if (t > -.3 && u > -.02 && u < 1.02) m = Math.min(m, Math.abs(t)); } return m; }; const b = gap(1), f = gap(-1); return f < b - .05 && f < d / 2 + .6 ? 180 : 0; }
+  const seg3 = (P, m = pinkMat) => { const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(P), m); l.renderOrder = 9; l.raycast = () => {}; return l; };
+  function selMark(g, w, d, h, z, rot) { const bg = new THREE.BoxGeometry(w + .04, h + .04, d + .04), eg = new THREE.EdgesGeometry(bg); bg.dispose(); const b = new THREE.LineSegments(eg, pinkMat); b.position.y = h / 2; b.rotation.y = -rot * Math.PI / 180; b.renderOrder = 9; b.raycast = () => {}; g.add(b);
+    if (!cutWalls && Math.abs(z) > .02) { g.add(seg3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -z, 0), new THREE.Vector3(-.12, -z, 0), new THREE.Vector3(.12, -z, 0), new THREE.Vector3(0, -z, -.12), new THREE.Vector3(0, -z, .12)])); } }
   function wallOpenings(w) { return S.items.filter(o => o.type === 'open' && o.wall === w.id).sort((a, b) => a.pos - b.pos); }
   function wallLen(w) { return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }
   function buildItem(it) {
@@ -102,20 +109,12 @@
     }
     if (it.type === 'eq') {
       const sp = LIB.items[it.k]; if (!sp) return null;
-      const w = it.w ?? sp.w, d = it.d ?? sp.d, h = it.h ?? sp.h, z = it.z ?? sp.z, m = fx.glow && (it.lm ?? sp.lm) && !it.off ? glowMat : stMat(it, sp.c);
-      const inner = new THREE.Group();
-      if (sp.shape === 'cyl') { const me = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 24), m); me.position.y = h / 2; inner.add(me); }
-      else if (sp.shape === 'rack') {
-        const pm = mat(0x2f5fa8), bm = mat(0xe8742c), pl = mat(0xd9c49a);
-        [[-w / 2, -d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [w / 2, d / 2]].forEach(([px, py]) => { const p = new THREE.Mesh(new THREE.BoxGeometry(.08, h, .08), pm); p.position.set(px, h / 2, py); inner.add(p); });
-        for (let zz = 1.5; zz <= h + .01; zz += 1.5) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, .1, d), bm); b.position.set(0, zz, 0); inner.add(b); }
-        for (let zz = 0; zz < h - .5; zz += 1.5) { const b = new THREE.Mesh(new THREE.BoxGeometry(w - .25, 1.0, d - .15), pl); b.position.set(0, zz + .6, 0); inner.add(b); }
-      } else if (sp.shape === 'wc') {
-        const a = new THREE.Mesh(new THREE.BoxGeometry(w, .42, d * .65), m); a.position.set(0, .21, d * .12); inner.add(a);
-        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .2), m); b.position.set(0, h / 2, -d / 2 + .1); inner.add(b);
-      } else { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.y = h / 2; inner.add(me);
-        const e = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x334155 })); e.position.copy(me.position); inner.add(e); }
-      inner.rotation.y = -(it.rot || 0) * Math.PI / 180;
+      const w = it.w ?? sp.w, d = it.d ?? sp.d, h = it.h ?? sp.h, z = it.z ?? sp.z, B = BMD.build(it.k, w, d, h), inner = new THREE.Group();
+      const lampOn = fx.glow && !it.off, col = c => it.st === 'exist' ? new THREE.Color(c).lerp(GREY, .22).getHex() : c;
+      B.sets.forEach(q => inner.add(new THREE.Mesh(q.geo, it.st === 'demo' ? mat(0xdc2626, .35) : q.g && lampOn ? glowMat : mat(col(q.g && it.off ? 0x9aa3a8 : q.c), q.a))));
+      if (B.edge && it.st !== 'demo') inner.add(new THREE.LineSegments(B.edge, edgeMat));
+      inner.userData.faces = B.faces; const flip = backFlip(it, w, d); if (it.id === sel) selMark(g, w, d, h, z, (it.rot || 0) + flip);
+      inner.rotation.y = -((it.rot || 0) + flip) * Math.PI / 180;
       g.add(inner); g.position.copy(P3(it.x, it.y, cutWalls && z > 1.5 ? .05 : z));
       if (showLabels && (it.id === sel || sp.panel || it.label || !sp.ceil && !['rack', 'rccol', 'stcol', 'outlet', 'switch', 'exsw', 'exout', 'fd', 'mh', 'emlight', 'exit', 'cdu'].includes(it.k))) labels.push([it.label || sp.name, P3(it.x, it.y, (cutWalls && z > 1.5 ? .05 : z) + h + .15), it.id === sel ? 'sel' : sp.panel ? 'pn' : 'eq']);
       return g;
@@ -153,10 +152,11 @@
       helpers.add(ln);
     }
     if (hover && tool !== 'sel') { const m = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2d7a })); m.position.copy(P3(hover[0], hover[1], .05)); helpers.add(m); }
-    if (hover && tool === 'eq') { const sp = LIB.items[eqKey]; if (sp) { const me = new THREE.Mesh(new THREE.BoxGeometry(sp.w, sp.h, sp.d), mat(0xff2d7a, .35)); me.position.copy(P3(hover[0], hover[1], sp.z + sp.h / 2)); me.rotation.y = -prevRot * Math.PI / 180; helpers.add(me); } }
+    if (hover && tool === 'eq') { const sp = LIB.items[eqKey]; if (sp) { const z = newZ(), me = new THREE.Group(), gm = mat(0xff2d7a, .45); BMD.build(eqKey, sp.w, sp.d, sp.h).sets.forEach(q => me.add(new THREE.Mesh(q.geo, gm))); me.position.copy(P3(hover[0], hover[1], z)); me.rotation.y = -(prevRot + backFlip({ k: eqKey, x: hover[0], y: hover[1], rot: prevRot }, sp.w, sp.d)) * Math.PI / 180; helpers.add(me); if (Math.abs(z) > .02) helpers.add(seg3([P3(hover[0], hover[1], 0), P3(hover[0], hover[1], z)])); } }
     const dl = $('draftInfo'); if (dl) dl.textContent = draftText();
   }
-  let prevRot = 0;
+  let prevRot = 0, eqZ = null; // eqZ = ระดับที่ผู้ใช้ตั้งก่อนวาง (null = ค่าของอุปกรณ์)
+  const newZ = () => eqZ ?? (LIB.items[eqKey] || {}).z ?? 0;
   const curSysZ = () => { const v = parseFloat(($('mepZ') || {}).value); return isFinite(v) ? v : (LIB.systems[sysKey] || {}).z || 3; };
   function draftText() {
     if (!hover) return '';
@@ -167,10 +167,19 @@
     return xy;
   }
 
+  // ---------- ซูมตามตำแหน่งเมาส์: จุดใต้เมาส์อยู่ที่เดิมบนจอ ----------
+  cv.addEventListener('wheel', e => { e.preventDefault(); e.stopImmediatePropagation(); const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), k = Math.pow(1.0016, Math.max(-240, Math.min(240, px))); setMouse(e);
+    if (cam === ortho) { const a = new THREE.Vector3(mouse.x, mouse.y, 0).unproject(cam); cam.zoom = Math.max(.05, Math.min(400, cam.zoom / k)); cam.updateProjectionMatrix(); const b = new THREE.Vector3(mouse.x, mouse.y, 0).unproject(cam).sub(a).negate(); cam.position.add(b); ctl.target.add(b); ctl.update(); return; }
+    const h = ray.intersectObjects(world.children, true).find(q => !q.object.isLine), v = new THREE.Vector3(); let P = h ? h.point : ray.ray.intersectPlane(ground, v) && v.distanceTo(cam.position) < 1500 ? v : ray.ray.at(cam.position.distanceTo(ctl.target), v); const D = P.distanceTo(cam.position), mv = ray.ray.direction.clone();
+    if (k < 1 && D < .6) { mv.multiplyScalar(.25); cam.position.add(mv); ctl.target.add(mv); } // ชิดผิวแล้ว: เดินผ่านเข้าไปต่อได้
+    else { if (k > 1 && cam.position.distanceTo(ctl.target) > 1500) return; P = P.clone(); cam.position.sub(P).multiplyScalar(k).add(P); ctl.target.sub(P).multiplyScalar(k).add(P); if (cam.position.distanceTo(ctl.target) < .5) ctl.target.copy(cam.position).addScaledVector(cam.getWorldDirection(new THREE.Vector3()), .5); }
+    ctl.update(); }, { passive: false, capture: true });
+  function focusSel() { const o = world.children.filter(g => { let y = 0; g.traverse(n => { if (n.userData.id === sel) y = 1; }); return sel && y; }); if (!o.length) return; const b = new THREE.Box3(); o.forEach(g => b.expandByObject(g)); const c = b.getCenter(new THREE.Vector3()), r = Math.max(.3, b.getSize(new THREE.Vector3()).length() / 2), d = cam.position.clone().sub(ctl.target).normalize(); ctl.target.copy(c); if (cam === ortho) { cam.position.set(c.x, cam.position.y, c.z + .001); cam.zoom = Math.min(400, (ortho.top - ortho.bottom) / (r * 4)); cam.updateProjectionMatrix(); } else cam.position.copy(c).addScaledVector(d, r * 3.2); ctl.update(); }
+
   // ---------- picking ----------
   function setMouse(e) { const r = cv.getBoundingClientRect(); mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, cam); }
-  function groundPt(e, snap = true) {
-    setMouse(e); const v = new THREE.Vector3(); if (!ray.ray.intersectPlane(ground, v)) return null;
+  function groundPt(e, snap = true, lvl = 0) {
+    setMouse(e); const v = new THREE.Vector3(); ground.constant = -lvl; const hitG = ray.ray.intersectPlane(ground, v); ground.constant = 0; if (!hitG) return null;
     let x = v.x, y = -v.z; const g = S.site.grid || .5;
     if (snap) { x = Math.round(x / g) * g; y = Math.round(y / g) * g; }
     const last = draft[draft.length - 1];
@@ -179,6 +188,7 @@
   }
   function pick(e) {
     setMouse(e); const hits = ray.intersectObjects(world.children, true).filter(h => h.object.userData.id && !h.object.userData.ground);
+    if (xray && hits.length) { const ty = h => (S.items.find(i => i.id === h.object.userData.id) || {}).type, k = hits.findIndex(h => h.object.userData.oid || !['wall', 'room'].includes(ty(h))); if (k > 0) hits.unshift(hits.splice(k, 1)[0]); }
     return hits.length ? (hits[0].object.userData.oid ? hits[0].object.userData.oid : hits[0].object.userData.id) : null;
   }
   function nearestWall(p) {
@@ -232,7 +242,7 @@
       const it = { id: nid('o'), type: 'open', kind: isW ? 'window' : 'door', wall: nw.w.id, pos: r2(pos), w, h, sill: isW ? (+($('opS') || {}).value || .9) : 0, fire: !!($('opF') || {}).checked, swing: 'สวิง' };
       S.items.push(it); sel = it.id; rebuild(); props(); return;
     }
-    if (tool === 'eq') { const sp = LIB.items[eqKey]; if (!sp) return; commit(); const it = { id: nid('e'), type: 'eq', k: eqKey, x: p[0], y: p[1], z: sp.z, rot: prevRot }; S.items.push(it); sel = it.id; rebuild(); props(); }
+    if (tool === 'eq') { const sp = LIB.items[eqKey]; if (!sp) return; commit(); const it = { id: nid('e'), type: 'eq', k: eqKey, x: p[0], y: p[1], z: newZ(), rot: prevRot }; S.items.push(it); sel = it.id; rebuild(); props(); }
   }
 
   // pointer handling: click vs orbit, drag move of selected eq/room
@@ -240,10 +250,10 @@
   cv.addEventListener('pointerdown', e => {
     down = { x: e.clientX, y: e.clientY, t: Date.now() };
     if (tool === 'sel' && e.button === 0) { const id = pick(e), it = S.items.find(i => i.id === id);
-      if (it && id === sel && (it.type === 'eq' || it.type === 'room')) { const p = groundPt(e); if (p) { dragging = { it, ox: p[0] - it.x, oy: p[1] - it.y, moved: false }; ctl.enabled = false; } } }
+      if (it && id === sel && (it.type === 'eq' || it.type === 'room')) { const lvl = it.type === 'eq' && !cutWalls ? it.z ?? (LIB.items[it.k] || {}).z ?? 0 : 0, p = groundPt(e, true, lvl); if (p) { dragging = { it, lvl, ox: p[0] - it.x, oy: p[1] - it.y, moved: false }; ctl.enabled = false; } } }
   });
   cv.addEventListener('pointermove', e => {
-    if (dragging) { const p = groundPt(e); if (!p) return; if (!dragging.moved) { commit(); dragging.moved = true; } dragging.it.x = r2(p[0] - dragging.ox); dragging.it.y = r2(p[1] - dragging.oy); rebuild(); return; }
+    if (dragging) { const p = groundPt(e, true, dragging.lvl); if (!p) return; if (!dragging.moved) { commit(); dragging.moved = true; } dragging.it.x = r2(p[0] - dragging.ox); dragging.it.y = r2(p[1] - dragging.oy); rebuild(); return; }
     if (tool !== 'sel') { hover = groundPt(e, !e.shiftKey); drawDraft(); }
   });
   cv.addEventListener('pointerup', e => {
@@ -256,6 +266,8 @@
   addEventListener('keydown', e => {
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if (e.key === 'Escape') { if (tool === 'cal') setTool('sel'); else if (draft.length) finishDraft(); else setTool('sel'); }
+    if (e.key === 'PageUp' || e.key === 'PageDown') { const d = e.key === 'PageUp' ? .1 : -.1, it = S.items.find(i => i.id === sel); if (tool === 'eq') { eqZ = r2(newZ() + d); if ($('eqZ')) $('eqZ').value = eqZ; drawDraft(); e.preventDefault(); } else if (it && (it.type === 'eq' || it.type === 'mep' && !it.pts.some(p => p.length > 2))) { commit(); setZ(it, zOf(it) + d); e.preventDefault(); } }
+    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) focusSel();
     if (e.key === 'Enter') finishDraft();
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { delSel(); e.preventDefault(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.shiftKey ? doRedo() : doUndo(); e.preventDefault(); }
@@ -273,19 +285,19 @@
     wall: [['mat', 'วัสดุ', 'wallsel'], ['t', 'หนา (ม.)'], ['h', 'สูง (ม.)'], ['x1', 'x1'], ['y1', 'y1'], ['x2', 'x2'], ['y2', 'y2']],
     open: [['kind', 'ชนิด', 'opsel'], ['w', 'กว้าง (ม.)'], ['h', 'สูง (ม.)'], ['sill', 'ขอบล่าง (ม.)'], ['pos', 'ระยะจากต้นผนัง (ม.)'], ['fire', 'ประตูทนไฟ', 'chk'], ['swing', 'ลักษณะเปิด', 'text'], ['label', 'ชื่อ/รหัส', 'text']],
     room: [['name', 'ชื่อห้อง', 'text'], ['cls', 'ประเภท', 'roomsel'], ['x', 'x'], ['y', 'y'], ['w', 'กว้าง (ม.)'], ['d', 'ยาว (ม.)'], ['h', 'สูงฝ้า (ม.)'], ['lux', 'เป้าหมาย lux'], ['mf', 'ค่าบำรุงรักษาแสง (MF)'], ['temp', 'อุณหภูมิ (°C)', 'text']],
-    eq: [['label', 'ชื่อ/รหัส', 'text'], ['x', 'x'], ['y', 'y'], ['z', 'ระดับติดตั้ง (ม.)'], ['rot', 'หมุน (°)'], ['w', 'กว้าง'], ['d', 'ลึก'], ['h', 'สูง'], ['lm', 'ลูเมน (โคม)'], ['beam', 'มุมลำแสง (°)'], ['off', 'ปิดไฟดวงนี้', 'chk'], ['load', 'โหลด (kW)'], ['qty', 'จำนวน (นับ BOQ)']],
-    mep: [['sys', 'ระบบ', 'syssel'], ['size', 'ขนาด (มม.)'], ['z', 'ระดับ (ม.)'], ['drop', 'ต่อลงปลายทาง', 'chk'], ['dropTo', 'ลงถึงระดับ (ม.)'], ['label', 'หมายเหตุ', 'text']]
+    eq: [['label', 'ชื่อ/รหัส', 'text'], ['x', 'x'], ['y', 'y'], ['rot', 'หมุน (°)'], ['w', 'กว้าง'], ['d', 'ลึก'], ['h', 'สูง'], ['lm', 'ลูเมน (โคม)'], ['beam', 'มุมลำแสง (°)'], ['off', 'ปิดไฟดวงนี้', 'chk'], ['load', 'โหลด (kW)'], ['qty', 'จำนวน (นับ BOQ)']],
+    mep: [['sys', 'ระบบ', 'syssel'], ['size', 'ขนาด (มม.)'], ['drop', 'ต่อลงปลายทาง', 'chk'], ['dropTo', 'ลงถึงระดับ (ม.)'], ['label', 'หมายเหตุ', 'text']]
   };
   const ST = { new: { name: 'งานใหม่' }, exist: { name: 'ของเดิม' }, mod: { name: 'ปรับปรุง/ย้าย' }, demo: { name: 'รื้อถอน' } };
   for (const k in FIELDS) FIELDS[k].push(['st', 'สถานะงาน', 'stsel']);
   const opts = (o, cur) => Object.entries(o).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
   function props() {
     const el = $('props'); if (!el) return; const it = S.items.find(i => i.id === sel);
-    if (!it) { el.innerHTML = '<p class="note">เลือกชิ้นงานในโมเดลเพื่อแก้ไข · คลิกชิ้นที่เลือกแล้วลากเพื่อย้าย · R หมุน · Del ลบ · Ctrl+D ทำซ้ำ</p>'; return; }
+    if (!it) { el.innerHTML = '<p class="note">เลือกชิ้นงานในโมเดลเพื่อแก้ไข · คลิกชิ้นที่เลือกแล้วลากเพื่อย้าย · R หมุน · Del ลบ · Ctrl+D ทำซ้ำ · F ซูมไปที่ชิ้นที่เลือก</p>'; return; }
     const sp = it.type === 'eq' ? LIB.items[it.k] : null;
     const title = { wall: 'ผนัง', open: it.kind === 'window' ? 'หน้าต่าง' : 'ประตู', room: 'ห้อง', eq: sp ? sp.name : 'อุปกรณ์', mep: 'แนวท่อ/ราง' }[it.type];
     let len = ''; if (it.type === 'wall') len = ` · ยาว ${r2(wallLen(it))} ม.`; if (it.type === 'mep') len = ` · ยาว ${r2(mepLen(it))} ม.`; if (it.type === 'room') len = ` · ${r2(it.w * it.d)} ตร.ม.`;
-    el.innerHTML = `<h3>${esc(title)}<small>${esc(it.id)}${len}</small></h3><div class="pf">` + FIELDS[it.type].filter(([f]) => !(it.type === 'eq' && !(sp && sp.lm) && (f === 'lm' || f === 'off' || f === 'beam'))).map(([f, l, k]) => {
+    el.innerHTML = `<h3>${esc(title)}<small>${esc(it.id)}${len}</small></h3>${sp ? `<img class="pvw" src="${BMD.pic(it.k, 232, 150)}" alt="">` : ''}${sp || it.type === 'mep' && !it.pts.some(p => p.length > 2) ? hgtHtml(it) : ''}<div class="pf">` + FIELDS[it.type].filter(([f]) => !(it.type === 'eq' && !(sp && sp.lm) && (f === 'lm' || f === 'off' || f === 'beam'))).map(([f, l, k]) => {
       const val = it[f] ?? (sp && sp[f] !== undefined ? sp[f] : it.type === 'room' && f === 'lux' ? (LIB.rooms[it.cls] || {}).lux : '');
       if (k === 'wallsel') return `<label>${l}<select data-f="${f}">${opts(LIB.walls, it[f])}</select></label>`;
       if (k === 'roomsel') return `<label>${l}<select data-f="${f}">${opts(LIB.rooms, it[f])}</select></label>`;
@@ -302,8 +314,15 @@
       if (it.type === 'wall' && f === 'mat') it.t = LIB.walls[v].t;
       rebuild(); props();
     }));
-    $('pDel').onclick = delSel; $('pDup').onclick = dupSel; if ($('pRot')) $('pRot').onclick = rotSel;
+    hgtBind(it); $('pDel').onclick = delSel; $('pDup').onclick = dupSel; if ($('pRot')) $('pRot').onclick = rotSel;
   }
+  // ---------- ปรับระดับความสูงจากพื้น ----------
+  const zOf = it => it.z ?? (it.type === 'eq' ? LIB.items[it.k] : LIB.systems[it.sys]).z ?? 0, hOf = it => it.type === 'eq' ? it.h ?? LIB.items[it.k].h : 0;
+  const ceilAt = it => { const [x, y] = it.type === 'eq' ? [it.x, it.y] : it.pts[0], r = S.items.find(r => r.type === 'room' && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.d); return Math.min((r && r.h) || S.site.H, S.site.H); };
+  function hgtHtml(it) { const z = r2(zOf(it)), c = r2(Math.max(0, ceilAt(it) - hOf(it))), P = [[0, 'พื้น'], [.3, '0.30'], [1.2, '1.20'], [1.5, '1.50'], [c, 'ชิดฝ้า']]; return `<div class="hgt"><label for="hZ">ความสูงจากพื้นถึงใต้${it.type === 'eq' ? 'อุปกรณ์' : 'ท่อ/ราง'} (ม.)</label><div class="hr"><input id="hS" type="range" min="${Math.min(0, z)}" max="${Math.max(ceilAt(it), z)}" step="0.05" value="${z}" aria-label="เลื่อนปรับความสูง"><input id="hZ" type="number" step="0.05" inputmode="decimal" value="${z}"></div><div class="row">${P.map(([v, n]) => `<button data-hz="${v}">${n}</button>`).join('')}</div><p class="note" id="hT">${hgtTxt(it)}</p></div>`; }
+  const hgtTxt = it => (it.type === 'eq' ? `ขอบบน ${r2(zOf(it) + hOf(it)).toFixed(2)} ม. · ` : '') + `ฝ้า/หลังคา ${r2(ceilAt(it)).toFixed(2)} ม. · ปุ่ม PageUp/PageDown ปรับทีละ 10 ซม.`;
+  function setZ(it, v, live) { if (!isFinite(v)) return; it.z = r2(v); rebuild(); if (live) { if (document.activeElement !== $('hZ')) $('hZ').value = it.z; $('hS').value = it.z; $('hT').textContent = hgtTxt(it); } else props(); }
+  function hgtBind(it) { const s = $('hS'); if (!s) return; let on = 0; const st = () => { if (!on) { commit(); on = 1; } }; s.oninput = () => { st(); setZ(it, +s.value, 1); }; s.onchange = () => { on = 0; props(); }; $('hZ').onchange = e => { if (!isFinite(parseFloat(e.target.value))) { props(); return; } commit(); setZ(it, parseFloat(e.target.value)); }; $('props').querySelectorAll('[data-hz]').forEach(b => b.onclick = () => { commit(); setZ(it, +b.dataset.hz); }); }
   const mepLen = m => m.pts.reduce((s, p, i) => i ? s + Math.hypot(p[0] - m.pts[i - 1][0], p[1] - m.pts[i - 1][1], (p[2] ?? m.z) - (m.pts[i - 1][2] ?? m.z)) : 0, 0) + (m.drop ? Math.max(0, m.z - (m.dropTo ?? .3)) : 0) + (m.drops || []).reduce((s, d) => s + Math.abs(d[2] - d[3]), 0);
 
   // ---------- tool options ----------
@@ -319,11 +338,13 @@
     const ws = $('wallSel'); if (ws) ws.onchange = () => { wallKey = ws.value; };
     const rs = $('roomSel'); if (rs) rs.onchange = () => { roomKey = rs.value; };
     const ss = $('sysSel'); if (ss) ss.onchange = () => { sysKey = ss.value; const sy = LIB.systems[sysKey]; $('mepSize').value = sy.size; $('mepZ').value = sy.z; };
-    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { eqKey = b.dataset.k; el.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    const q = $('libQ'); if (q) q.oninput = () => { const s = q.value.trim(); el.querySelectorAll('[data-k]').forEach(b => b.hidden = s && !b.textContent.includes(s)); };
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { eqKey = b.dataset.k; eqZ = null; el.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); eqInfo(); drawDraft(); }); if (tool === 'eq') { eqInfo(); thumbs(el); }
+    const q = $('libQ'); if (q) q.oninput = () => { const s = q.value.trim(); const t = s.toLowerCase(); el.querySelectorAll('[data-k]').forEach(b => b.hidden = t && !b.textContent.toLowerCase().includes(t)); el.querySelectorAll('.lib h4').forEach(h => { const g = h.nextElementSibling; h.hidden = g.hidden = ![...g.children].some(b => !b.hidden); }); };
   }
+  function eqInfo() { const el = $('eqI'), v = LIB.items[eqKey]; if (!el || !v) return; el.innerHTML = `<img class="pvw" src="${BMD.pic(eqKey, 232, 150)}" alt=""><b>${esc(v.name)}</b><p class="note">กว้าง ${r2(v.w)} × ลึก ${r2(v.d)} × สูง ${r2(v.h)} ม.${v.spec ? '<br>' + esc(v.spec) : ''}</p><label>วางที่ความสูงจากพื้น (ม.)<input id="eqZ" type="number" step="0.05" inputmode="decimal" value="${newZ()}"></label>`; $('eqZ').oninput = e => { const n = parseFloat(e.target.value); eqZ = isFinite(n) ? n : null; drawDraft(); }; }
+  let thJob = 0; function thumbs(el) { const L = [...el.querySelectorAll('.lg button')], job = ++thJob; (function next() { if (job !== thJob || !el.isConnected) return; const t0 = performance.now(); while (L.length && performance.now() - t0 < 12) { const b = L.shift(); b.querySelector('img').src = BMD.pic(b.dataset.k, 112, 84); } if (L.length) requestAnimationFrame(next); })(); }
   function libHtml() {
-    return `<input id="libQ" type="search" placeholder="ค้นหาอุปกรณ์"><div class="lib">` + LIB.cats.map(([c, n]) => `<h4>${esc(n)}</h4>` + Object.entries(LIB.items).filter(([, v]) => v.cat === c).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === eqKey}"><i style="background:#${v.c.toString(16).padStart(6, '0')}"></i>${esc(v.name)}</button>`).join('')).join('') + '</div><p class="note">เลือกแล้วคลิกวางในโมเดล · R หมุนก่อนวาง</p>';
+    return `<div id="eqI"></div><input id="libQ" type="search" placeholder="ค้นหาอุปกรณ์"><div class="lib">` + LIB.cats.map(([c, n]) => `<h4>${esc(n)}</h4><div class="lg">` + Object.entries(LIB.items).filter(([, v]) => v.cat === c).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === eqKey}"><img alt="" width="112" height="84"><span>${esc(v.name)}</span></button>`).join('') + '</div>').join('') + '</div><p class="note">เลือกแล้วคลิกวางในโมเดล · R หมุนก่อนวาง</p>';
   }
 
   // ---------- views ----------
@@ -458,13 +479,14 @@
     const keepCut = cutWalls, n = labels.length; cutWalls = false; const out = [];
     for (const it of S.items) {
       if (it.type === 'open') continue; const g = buildItem(it); if (!g) continue; g.updateMatrixWorld(true); const parts = [];
+      if (it.type === 'eq') { const n = g.children.find(o => o.userData.faces); if (!n) continue; const M = n.matrixWorld, by = new Map(), ex = it.st === 'exist'; for (const f of n.userData.faces) { const id = f.c + '_' + f.a + '_' + (f.s ? 1 : 0); let p = by.get(id); if (!p) by.set(id, p = { faces: [], color: ex ? new THREE.Color(f.c).lerp(GREY, .22).getHex() : f.c, alpha: f.a, curved: f.s }); p.faces.push(f.p.map(q => { const v = new THREE.Vector3(q[0], q[2], -q[1]).applyMatrix4(M); return [v.x, -v.z, v.y]; })); } out.push({ it, parts: [...by.values()] }); g.traverse(o => o.geometry && !o.geometry.userData.keep && o.geometry.dispose()); continue; }
       g.traverse(o => { if (!o.isMesh) return; const ge = o.geometry, P = ge.attributes.position, I = ge.index, F = [], v = i => { const q = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return [q.x, -q.z, q.y]; };
         if (ge.type === 'BoxGeometry') for (let f = 0; f < 6; f++) F.push([v(f * 4), v(f * 4 + 2), v(f * 4 + 3), v(f * 4 + 1)]);
         else if (ge.type === 'CylinderGeometry') { const s = ge.parameters.radialSegments, top = [], bot = []; for (let i = 0; i < s; i++) { const a = v(i), b = v(i + 1), c = v(s + 1 + i), d = v(s + 2 + i); F.push([a, c, d, b]); top.push(a); bot.unshift(c); } F.push(top, bot); }
         else if (ge.type !== 'SphereGeometry') for (let i = 0; i < I.count; i += 3) F.push([v(I.getX(i)), v(I.getX(i + 1)), v(I.getX(i + 2))]);
         if (F.length) parts.push({ faces: F, color: o.material.color.getHex(), alpha: o.material.opacity, curved: ge.type === 'CylinderGeometry' }); });
       if (parts.length) out.push({ it, parts });
-      g.traverse(o => o.geometry && o.geometry.dispose());
+      g.traverse(o => o.geometry && !o.geometry.userData.keep && o.geometry.dispose());
     }
     cutWalls = keepCut; labels.length = n; return out;
   }
@@ -472,7 +494,7 @@
   // ---------- public API ----------
   window.BE = {
     fx: Object.assign(fx, { hemi, sun, P3, world, host }), groundPt, mutate(f) { commit(); f(S); sel = null; rebuild(); props(); }, nid, select(id) { sel = id; rebuild(); props(); }, r2, ST,
-    solids, wallLen, wallOpenings, mepLen, drawRef,
+    backFlip, focusSel, solids, wallLen, wallOpenings, mepLen, drawRef,
     setRef(meta, data) { S.ref = meta || undefined; REF = data || null; if (!meta) delete S.ref; drawRef(); onChange(); }, refData: () => REF,
     calibrate(f) { calCb = f; fit('top'); setTool('cal'); },
     add(list) { commit(); for (const o of list) { const idm = nid(o.type[0]); if (o.tmp) list.forEach(q => { if (q.wall === o.tmp) q.wall = idm; }); o.id = idm; delete o.tmp; S.items.push(o); } rebuild(); props(); },

@@ -42,7 +42,7 @@
     info(); }
   function apply() { const a = Math.max(0, Math.sin(sunAlt(st.hour))), d = Math.min(1, a * 2.2); fx.U.lxG.value = 1; fx.hemi.intensity = .1 + .12 * d; fx.sun.intensity = .16 * d; const az = (st.hour - 12) * Math.PI / 12; fx.sun.position.set(-Math.sin(az) * 60, 20 + 60 * a, 25);
     const n = new THREE.Color(0x0a1220), dy = new THREE.Color(0xbfdcee), du = new THREE.Color(0xe8a070), low = a > 0 && a < .3 ? 1 - Math.abs(a - .12) / .18 : 0; fx.scene.background = n.lerp(dy, d).lerp(du, Math.max(0, low) * .45);
-    fx.world.traverse(o => { if (o.isLineSegments && !o.userData.dim) { o.userData.dim = 1; o.material.color.multiplyScalar(.25 + .75 * d); if (Array.isArray(o.material)) return; o.material.transparent = true; o.material.opacity = .25 + .75 * d; } }); }
+    fx.world.traverse(o => { if (o.isLineSegments && !o.userData.dim && !o.material.userData.keep) { o.userData.dim = 1; o.material.color.multiplyScalar(.25 + .75 * d); if (Array.isArray(o.material)) return; o.material.transparent = true; o.material.opacity = .25 + .75 * d; } }); }
   fx.after = () => { if (!st.on) return; apply(); clearTimeout(timer); timer = setTimeout(bake, G ? 220 : 0); };
   fx.pause = () => { if (!st.on) return null; const h = st.hour; st.on = false; fx.glow = false; off(); BE.rebuild(); return () => { st.on = true; st.hour = h; fx.glow = st.lamps; BE.rebuild(); }; };
   function set(p) { const was = st.on; Object.assign(st, p); fx.glow = st.on && st.lamps; if (!st.on) { if (was) { clearTimeout(timer); off(); G = null; } } BE.rebuild(); ui(); }
