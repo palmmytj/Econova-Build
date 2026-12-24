@@ -50,6 +50,7 @@ aside section{margin-bottom:18px}
 .view{position:relative;min-height:0;overflow:hidden}
 #cv{width:100%;height:100%;display:block;touch-action:none}
 #lbs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.mq{position:absolute;pointer-events:none;border:1.5px solid #2563eb;background:#2563eb22}.mq.cr{border:1.5px dashed #15803d;background:#15803d22}
 .lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;background:rgba(255,255,255,.88);border-radius:4px;padding:0 5px}
 .lb.pn{background:#c81e2b;color:#fff;font-weight:700}.lb.sel{background:#ff2d7a;color:#fff}
 .lb.rm{font-weight:700;background:rgba(4,20,13,.8);color:#fff}
@@ -131,7 +132,7 @@ td.n{text-align:right;white-space:nowrap}
   <span id="who">ยังไม่ได้เข้าสู่ระบบ</span><button id="bLog">เข้าสู่ระบบ</button>
 </header>
 <nav class="tools" aria-label="เครื่องมือ">
-  <div class="tg" role="group" aria-label="เลือก"><small>เลือก</small><div><button data-tool="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l12 9-5 1 3 6-2 1-3-6-4 4z"/></svg>เลือก/ย้าย</button><button id="bUndo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/></svg>ย้อน</button><button id="bRedo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/></svg>ทำซ้ำ</button></div></div>
+  <div class="tg" role="group" aria-label="เลือก"><small>เลือก</small><div><button data-tool="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l12 9-5 1 3 6-2 1-3-6-4 4z"/></svg>เลือก/ย้าย</button><button data-tool="box" title="ลากกรอบเลือกหลายชิ้น"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M12 4h3M20 8V4h-1M4 12v3M4 20h4M4 19v1M13 13l7 3-3 1-1 3z" /></svg>คลุมเลือก</button><button id="bUndo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/></svg>ย้อน</button><button id="bRedo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/></svg>ทำซ้ำ</button></div></div>
   <div class="tg" role="group" aria-label="เขียนอาคาร"><small>เขียนอาคาร</small><div><button data-tool="room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h7M11 12v8"/></svg>ห้อง</button><button data-tool="wall"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 12h18M9 6v6M15 12v6"/></svg>ผนัง</button><button data-tool="door"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h9v17M4 21h16M12 12h.01"/></svg>ประตู</button><button data-tool="window"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>หน้าต่าง</button></div></div>
   <div class="tg" role="group" aria-label="ใส่อุปกรณ์และระบบ"><small>ใส่อุปกรณ์และระบบ</small><div><button data-tool="eq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>อุปกรณ์</button><button data-tool="mep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9v8h9M3 5v6M21 13v6"/></svg>ท่อ/รางไฟ</button></div></div>
   <div class="tg" role="group" aria-label="ตรวจและบันทึก"><small>ตรวจและบันทึก</small><div><button data-tool="meas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>วัดระยะ</button><button data-tool="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v11H9l-4 5z"/></svg>โน้ต</button></div></div>
@@ -162,19 +163,19 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="lib.js?v=11"></script>
-<script src="models.js?v=11"></script>
-<script src="catalog.js?v=11"></script>
-<script src="catalog2.js?v=11"></script>
-<script src="catalog3.js?v=11"></script>
-<script src="openings.js?v=11"></script>
-<script src="app.js?v=11"></script>
-<script src="light.js?v=11"></script>
-<script src="mep.js?v=11"></script>
-<script src="report.js?v=11"></script>
-<script src="io.js?v=11"></script>
-<script src="sheets.js?v=11"></script>
-<script src="agent.js?v=11"></script>
+<script src="lib.js?v=12"></script>
+<script src="models.js?v=12"></script>
+<script src="catalog.js?v=12"></script>
+<script src="catalog2.js?v=12"></script>
+<script src="catalog3.js?v=12"></script>
+<script src="openings.js?v=12"></script>
+<script src="app.js?v=12"></script>
+<script src="light.js?v=12"></script>
+<script src="mep.js?v=12"></script>
+<script src="report.js?v=12"></script>
+<script src="io.js?v=12"></script>
+<script src="sheets.js?v=12"></script>
+<script src="agent.js?v=12"></script>
 <script>
 {
 const $=i=>document.getElementById(i),BE=window.BE,esc=BE.esc,fmt=BE.fmt,toast=BE.toast;
