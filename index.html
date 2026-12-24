@@ -35,12 +35,14 @@ header{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1p
 header img{height:32px}
 header h1{font:800 18px "Schibsted Grotesk","Noto Sans Thai",sans-serif}
 #pName{width:min(190px,40vw)}
+header .tg{display:flex;gap:4px;padding-left:8px;border-left:1px solid var(--ln)}header .tg button{padding:6px 10px}
 @media(max-width:760px){header{flex-wrap:nowrap;overflow-x:auto}header>*{flex:none}#pName{width:44vw}}
 #who{font-size:13px;color:var(--mut);margin-left:auto}
-.tools{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--ln);overflow-x:auto;background:var(--pn)}
-.tools button{flex:none}
-.tools i{width:1px;background:var(--ln);flex:none}
-main{flex:1;display:grid;grid-template-columns:250px minmax(0,1fr) 270px;min-height:0}
+.tools{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 12px 6px;border-bottom:1px solid var(--ln);background:var(--pn)}
+.tools .tg small{display:block;font-size:11.5px;color:var(--mut);line-height:1.5}.tools .tg>div{display:flex;gap:3px}
+.tools button{flex:none;display:flex;align-items:center;gap:5px;min-height:36px;padding:4px 9px;font-size:14px}.tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex:none}
+@media(max-width:900px){.tools{flex-wrap:nowrap;overflow-x:auto}.tools .tg{flex:none}.tools button{min-height:42px}}
+main{flex:1;display:grid;grid-template-columns:282px minmax(0,1fr) 270px;min-height:0}
 aside{overflow:auto;padding:12px;background:var(--bg)}
 aside.l{border-right:1px solid var(--ln)}aside.r{border-left:1px solid var(--ln)}
 aside h2{font-size:15px;margin:0 0 8px}
@@ -72,6 +74,11 @@ aside section{margin-bottom:18px}
 #props h3 small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 #toolOpts label+label{margin-top:8px}
 .lib h4{font-size:13px;margin:12px 0 4px;color:var(--mut)}
+.gp{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0 4px}#eqI .eqh{display:grid;grid-template-columns:104px 1fr;gap:10px;align-items:center;margin-bottom:6px}#eqI .eqh img{width:104px;height:auto;aspect-ratio:232/150;object-fit:contain;background:#f3f6f5;border-radius:6px}#eqI .eqh b{font-size:14px;line-height:1.35;display:block}#eqI summary{cursor:pointer}
+.gp button{display:flex;flex-direction:column;align-items:center;gap:0;min-height:0;padding:2px 1px 4px;font-size:11px;line-height:1.25;text-align:center;overflow-wrap:anywhere}.gp img{width:36px;height:27px;object-fit:contain}.gp [aria-selected=true]{border-color:var(--em);background:#e3f5ec;color:#04140d;font-weight:700}
+.sh{font-size:13px;color:var(--mut);margin:12px 0 4px}#toolOpts>.lg button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;font-size:12.5px;line-height:1.35}#toolOpts>.lg img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#f3f6f5;border-radius:6px}
+.arr{border-top:1px solid var(--ln);margin:10px 0 6px;padding-top:2px}.arr summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-size:14px}.lb.nt{background:#b45309;color:#fff}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:10px 0}.pg figure{margin:0}.pg canvas{width:100%;height:auto;border:1px solid var(--ln);display:block}.pg figcaption{font-size:13px;padding-top:4px}
 .lg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lib [hidden]{display:none}
 .lib button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;text-align:center;font-size:12.5px;line-height:1.35;min-width:0}.lib button span{overflow-wrap:anywhere}
 .lib img,.pvw{background:#f3f6f5;border-radius:6px;display:block}.lib img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain}.pvw{width:100%;height:auto;aspect-ratio:232/150;object-fit:contain;margin-bottom:6px}
@@ -115,15 +122,18 @@ td.n{text-align:right;white-space:nowrap}
 <header>
   <img src="logo.png" alt="ECO NOVA Engineering"><h1>Build</h1>
   <input id="pName" aria-label="ชื่อโปรเจกต์">
-  <button id="bNew">สร้างใหม่</button><button id="bOpen">เปิด</button><button id="bSave" class="pri">บันทึก</button><button id="bShare">แชร์</button>
-  <button id="bAgent" aria-pressed="false">Agent ออกแบบ</button><button id="bBoq">Report วัสดุ</button><button id="bSim">ประเมินระบบ</button><button id="bMore">นำเข้า / ดาวน์โหลด</button>
+  <div class="tg"><button id="bNew">สร้างใหม่</button><button id="bOpen">เปิด</button><button id="bSave" class="pri">บันทึก</button><button id="bShare">แชร์</button><button id="bMore">นำเข้า / ดาวน์โหลด</button></div>
+  <div class="tg"><button id="bAgent" aria-pressed="false">Agent ออกแบบ</button><button id="bSim">ประเมินระบบ</button></div>
+  <div class="tg"><button id="bBoq">Report วัสดุ</button><button id="bPdf">PDF ชุดแบบ</button></div>
   <span id="who">ยังไม่ได้เข้าสู่ระบบ</span><button id="bLog">เข้าสู่ระบบ</button>
 </header>
 <nav class="tools" aria-label="เครื่องมือ">
-  <button data-tool="sel">เลือก/ย้าย</button><button data-tool="room">ห้อง</button><button data-tool="wall">ผนัง</button><button data-tool="door">ประตู</button><button data-tool="window">หน้าต่าง</button><button data-tool="eq">อุปกรณ์</button><button data-tool="mep">ท่อ/รางไฟ</button>
-  <i></i><button id="bUndo">ย้อน</button><button id="bRedo">ทำซ้ำ</button>
-  <i></i><button id="vIso">3 มิติ</button><button id="vTop">แปลน</button><button id="vEye">ระดับสายตา</button>
-  <button id="tCut" aria-pressed="false">ตัดผนัง</button><button id="tXr" aria-pressed="true">มองทะลุผนัง</button><button id="bZone" aria-pressed="false">โซน</button><button id="tLab" aria-pressed="true">ป้ายชื่อ</button><button id="bLight" aria-pressed="false">กลางวัน/กลางคืน</button>
+  <div class="tg" role="group" aria-label="เลือก"><small>เลือก</small><div><button data-tool="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l12 9-5 1 3 6-2 1-3-6-4 4z"/></svg>เลือก/ย้าย</button><button id="bUndo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/></svg>ย้อน</button><button id="bRedo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/></svg>ทำซ้ำ</button></div></div>
+  <div class="tg" role="group" aria-label="เขียนอาคาร"><small>เขียนอาคาร</small><div><button data-tool="room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h7M11 12v8"/></svg>ห้อง</button><button data-tool="wall"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 12h18M9 6v6M15 12v6"/></svg>ผนัง</button><button data-tool="door"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h9v17M4 21h16M12 12h.01"/></svg>ประตู</button><button data-tool="window"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>หน้าต่าง</button></div></div>
+  <div class="tg" role="group" aria-label="ใส่อุปกรณ์และระบบ"><small>ใส่อุปกรณ์และระบบ</small><div><button data-tool="eq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>อุปกรณ์</button><button data-tool="mep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9v8h9M3 5v6M21 13v6"/></svg>ท่อ/รางไฟ</button></div></div>
+  <div class="tg" role="group" aria-label="ตรวจและบันทึก"><small>ตรวจและบันทึก</small><div><button data-tool="meas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>วัดระยะ</button><button data-tool="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v11H9l-4 5z"/></svg>โน้ต</button></div></div>
+  <div class="tg" role="group" aria-label="มุมมอง"><small>มุมมอง</small><div><button id="vIso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>3 มิติ</button><button id="vTop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 14h9V4M13 20v-6"/></svg>แปลน</button><button id="vEye"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6"/></svg>ระดับสายตา</button><button id="vFit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>พอดีจอ</button></div></div>
+  <div class="tg" role="group" aria-label="การแสดงผล"><small>การแสดงผล</small><div><button id="bZone" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>โซน</button><button id="tXr" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14"/></svg>ทะลุผนัง</button><button id="tCut" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h18M5 14v6M19 14v6M5 10V8M12 10V8M19 10V8"/></svg>ตัดผนัง</button><button id="tLab" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10l6 6-6 6H4zM8 12h.01"/></svg>ป้ายชื่อ</button><button id="bLight" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 100 10 5 5 0 000-10M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>กลางวัน/คืน</button></div></div>
 </nav>
 <main>
   <aside class="l"><section><h2>ตัวเลือกเครื่องมือ</h2><div id="toolOpts"></div></section></aside>
@@ -149,14 +159,16 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="lib.js?v=9"></script>
-<script src="models.js?v=9"></script>
-<script src="app.js?v=9"></script>
-<script src="light.js?v=9"></script>
-<script src="mep.js?v=9"></script>
-<script src="report.js?v=9"></script>
-<script src="io.js?v=9"></script>
-<script src="agent.js?v=9"></script>
+<script src="lib.js?v=10"></script>
+<script src="models.js?v=10"></script>
+<script src="catalog.js?v=10"></script>
+<script src="app.js?v=10"></script>
+<script src="light.js?v=10"></script>
+<script src="mep.js?v=10"></script>
+<script src="report.js?v=10"></script>
+<script src="io.js?v=10"></script>
+<script src="sheets.js?v=10"></script>
+<script src="agent.js?v=10"></script>
 <script>
 {
 const $=i=>document.getElementById(i),BE=window.BE,esc=BE.esc,fmt=BE.fmt,toast=BE.toast;
@@ -179,6 +191,7 @@ function zoneUI(f){const S=BE.get(),h=BE.zones(),rs=S.items.filter(i=>i.type==='
  $('zoneP').innerHTML=`<div class="zr"><h2>เปิด/ปิดโซน</h2><button data-zx>ปิด</button></div>${rs.length?rs.map(r=>row(r.id,r.name||BLIB.rooms[r.cls].name,r.w*r.d)).join('')+row('-','นอกห้อง'):'<p class="note">ยังไม่มีห้อง ใช้เครื่องมือ "ห้อง" วาดก่อน แต่ละห้องคือหนึ่งโซน</p>'}<div class="row" style="margin-top:6px"><button data-za>แสดงทั้งหมด</button></div><p class="note">ซ่อนเฉพาะการแสดงผล งานและ Report ยังครบ</p>`;if(ac&&ac.startsWith('z_')&&$(ac))$(ac).focus()}
 $('zoneP').addEventListener('change',e=>{const id=e.target.dataset.z;if(!id)return;const s=new Set(BE.zones());e.target.checked?s.delete(id):s.add(id);BE.setZones([...s]);zoneUI()});
 $('zoneP').addEventListener('click',e=>{const d=e.target.dataset;if(d.zx!==undefined)$('bZone').click();else if(d.za!==undefined){BE.setZones([]);zoneUI()}else if(d.zo){BE.setZones([...BE.get().items.filter(i=>i.type==='room').map(r=>r.id),'-'].filter(i=>i!==d.zo));zoneUI()}});
+$('vFit').onclick=()=>BE.fit(BE.isTop()?'top':'iso');
 $('bZone').onclick=()=>{const p=$('zoneP');p.hidden=!p.hidden;$('bZone').setAttribute('aria-pressed',!p.hidden);if(!p.hidden)zoneUI(1)};
 BE.onChange(sync);
 $('pName').addEventListener('input',e=>{BE.get().name=e.target.value;keep()});
@@ -261,7 +274,7 @@ $('bBoq').onclick=()=>{const S=BE.get(),R=BR,f=S.rep=Object.assign(R.DEF(),S.rep
  modal(`<h2>Report วัสดุและอุปกรณ์ · ${esc(S.name)}</h2><div class="row"><button data-p="all">ทั้งหมด</button><button data-p="str">เฉพาะโครงสร้างและผนัง</button><button data-p="eq">เฉพาะอุปกรณ์และงานระบบ</button></div><div class="fg">${Object.entries(R.GR).map(([k,n])=>chk('g',k,n,f.g.includes(k))).join('')}</div>
  <h3 style="margin-top:10px">สถานะงาน</h3><div class="row">${stN.map(([k,n])=>chk('s',k,n,f.st.includes(k))).join('')}</div><label>พื้นที่<select id="rRm"><option value="">ทั้งโครงการ</option>${S.items.filter(i=>i.type==='room').map(i=>`<option value="${esc(i.id)}"${i.id===f.room?' selected':''}>${esc(i.name||'')}</option>`).join('')}</select></label>
  <details style="margin:10px 0"><summary><b>ตั้งสถานะทั้งกลุ่ม (เช่น โครงสร้างเดิมมีอยู่แล้ว)</b></summary><div class="row" style="align-items:end;margin-top:6px"><label>หมวด<select id="rBg"><option value="str,wall">โครงสร้างและผนังทั้งหมด</option>${Object.entries(R.GR).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')}</select></label><label>เป็น<select id="rBs">${stN.map(([k,n])=>`<option value="${k}"${k==='exist'?' selected':''}>${n}</option>`).join('')}</select></label><button id="rBd">ใช้กับพื้นที่ที่เลือก</button></div><p class="note">ตั้งรายชิ้นได้ที่แผงคุณสมบัติ ช่อง "สถานะงาน" ของเดิมจะเป็นสีเทาในโมเดล</p></details>
- <div class="scroll"><table><thead><tr><th></th><th>รายการ</th><th>จำนวน</th><th>หน่วย</th><th>สถานะ / หมายเหตุ</th></tr></thead><tbody id="rT"></tbody></table></div><p class="note" id="rN"></p><p class="err" id="ie"></p><div class="row"><button class="pri" id="rPdf">PDF ชุดแบบ + Report</button><button id="csv">Excel (CSV)</button><button id="prt">พิมพ์</button>${close}</div>`);
+ <div class="scroll"><table><thead><tr><th></th><th>รายการ</th><th>จำนวน</th><th>หน่วย</th><th>สถานะ / หมายเหตุ</th></tr></thead><tbody id="rT"></tbody></table></div><p class="note" id="rN"></p><p class="err" id="ie"></p><div class="row"><button class="pri" id="rPdf">PDF ชุดแบบ…</button><button id="csv">Excel (CSV)</button><button id="prt">พิมพ์</button>${close}</div>`);
  const draw=()=>{const r=R.rows(f);let g='';$('rT').innerHTML=r.map((q,i)=>(q.g!==g?(g=q.g,`<tr><td colspan="5"><b>${esc(R.GR[g])}</b></td></tr>`):'')+`<tr${q.on?'':' style="opacity:.45"'}><td><input type="checkbox" data-r="${i}" aria-label="รวมรายการนี้"${q.on?' checked':''}></td><td>${esc(q.name)}</td><td class="n">${q.qt}</td><td>${q.unit}</td><td>${esc([BE.ST[q.st].name,q.note].filter(Boolean).join(' · '))}</td></tr>`).join('')||'<tr><td colspan="5">ไม่มีรายการตามที่เลือก</td></tr>';
   $('rT').querySelectorAll('[data-r]').forEach(c=>c.onchange=()=>{const k=r[c.dataset.r].k;f.ex=c.checked?f.ex.filter(x=>x!==k):[...f.ex,k];draw()});
   $('rN').textContent=`เลือก ${r.filter(q=>q.on).length} จาก ${r.length} รายการ ติ๊กออกเพื่อไม่รวมใน Report`+(S.elec?S.elec.sig!==BM.stale(S)?' · ผังไฟฟ้าเก่ากว่าโมเดล ให้ Agent วางผังไฟฟ้าใหม่ก่อน':'':' · ยังไม่มีสายและเบรกเกอร์ จนกว่าจะให้ Agent วางผังไฟฟ้า')+(f.room&&S.elec?' · สายและเบรกเกอร์แสดงเมื่อเลือกทั้งโครงการ':'');keep()};draw();
@@ -270,7 +283,19 @@ $('bBoq').onclick=()=>{const S=BE.get(),R=BR,f=S.rep=Object.assign(R.DEF(),S.rep
  $('rBd').onclick=()=>{const n=R.setStatus($('rBg').value.split(','),$('rBs').value,f.room);toast(`ตั้งสถานะ ${n} ชิ้น`);draw()};
  const q=c=>{c=String(c);if(/^[=+\-@]/.test(c))c="'"+c;return'"'+c.replace(/"/g,'""')+'"'};
  $('csv').onclick=()=>dl(fn()+'_Report.csv',new Blob(['\ufeff'+[['หมวด','รายการ','จำนวน','หน่วย','สถานะ / หมายเหตุ'],...R.table(f)].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));$('prt').onclick=()=>print();
- $('rPdf').onclick=async()=>{const b=$('rPdf');b.disabled=true;$('ie').textContent='กำลังสร้าง PDF…';try{await new Promise(r=>setTimeout(r,30));dl(fn()+'.pdf',await BIO.toPdf());$('ie').textContent='ดาวน์โหลดแล้ว'}catch(x){$('ie').textContent='สร้างไม่สำเร็จ: '+x.message}b.disabled=false}};
+ $('rPdf').onclick=()=>pdfUI()};
+// ===== PDF ชุดแบบ: เลือกขอบเขต แผ่น และดูตัวอย่างก่อนโหลด =====
+function pdfUI(){const S=BE.get(),I=S.info=S.info||{},o=S.pdf=Object.assign(BPDF.DEF(),S.pdf||{}),rs=S.items.filter(i=>i.type==='room'),hid=BE.zones().size>0;if(hid)o.area='vis';else if(o.area==='vis'||o.area!=='all'&&!rs.some(r=>r.id===o.area))o.area='all';
+ const inp=(k,n,p='')=>`<label>${n}<input data-i="${k}" value="${esc(I[k]||'')}" placeholder="${esc(p)}"></label>`;
+ modal(`<h2>PDF ชุดแบบ A3 · ${esc(S.name)}</h2><div class="fg"><label>ขอบเขต<select id="pA"><option value="all">ทั้งโครงการ</option>${hid?'<option value="vis">เฉพาะโซนที่เปิดอยู่ตอนนี้</option>':''}${rs.map(r=>`<option value="${esc(r.id)}">เฉพาะ ${esc(r.name||BLIB.rooms[r.cls].name)}</option>`).join('')}</select></label><label>มุมภาพ 3 มิติ<select id="pV"><option value="iso">จากมุมขวาหน้า</option><option value="iso2">จากมุมซ้ายหน้า</option><option value="cur">มุมที่กำลังดูอยู่</option></select></label></div>
+ <h3 style="margin-top:10px">แผ่นที่ต้องการ</h3><div class="fg">${BPDF.SHEETS.map(([k,n,c])=>`<label class="ck"><input type="checkbox" data-s="${k}"${o.on.includes(k)?' checked':''}> ${esc(n)} <small>${c}</small></label>`).join('')}</div>
+ <h3 style="margin-top:10px">ข้อมูลในกรอบแบบ</h3><div class="fg">${inp('client','ลูกค้า')}${inp('site','สถานที่')}${inp('by','ผู้ออกแบบ / เขียน')}${inp('rev','ฉบับที่ (Rev.)','0')}</div><p class="note">รายการวัสดุใช้หมวดและสถานะตามที่เลือกไว้ใน "Report วัสดุ"</p>
+ <div class="row"><button id="pP">ดูตัวอย่าง</button><button class="pri" id="pD">ดาวน์โหลด PDF</button><button id="pR">ตั้งค่า Report วัสดุ</button>${close}</div><p class="err" id="ie" role="status"></p><div class="pg" id="pG"></div>`);
+ $('pA').value=o.area;$('pV').value=o.view;const M=$('modB'),clr=()=>{$('pG').innerHTML='';$('ie').textContent=''};$('pA').onchange=e=>{o.area=e.target.value;clr()};$('pV').onchange=e=>{o.view=e.target.value;clr()};M.querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{o.on=[...M.querySelectorAll('[data-s]:checked')].map(x=>x.dataset.s);clr()});M.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{I[c.dataset.i]=c.value.trim();keep();clr()});$('pR').onclick=()=>$('bBoq').click();
+ const run=(b,f)=>async()=>{const B=[$('pP'),$('pD')];B.forEach(x=>x.disabled=true);$('ie').textContent='กำลังสร้างแผ่นแบบ…';try{await new Promise(r=>setTimeout(r,40));await f()}catch(x){$('ie').textContent='สร้างไม่สำเร็จ: '+x.message}B.forEach(x=>x.disabled=false)};
+ $('pP').onclick=run($('pP'),async()=>{const L=await BPDF.preview(o);if(!$('pG'))return;$('pG').innerHTML='';L.forEach(p=>{const f=document.createElement('figure'),c=document.createElement('figcaption');c.textContent=p.name+' · '+(p.ttl||'');f.append(p.cv,c);$('pG').append(f)});$('ie').textContent=L.length?`ตัวอย่าง ${L.length} แผ่น ถ้าถูกต้องกดดาวน์โหลดได้เลย`:'เลือกอย่างน้อย 1 แผ่น'});
+ $('pD').onclick=run($('pD'),async()=>{const b=await BIO.toPdf(o),z=o.area==='all'?'':'_'+(BPDF.scope(o).zone||'zone').replace(/[\\/:*?"<>|]+/g,'-');dl(fn()+z+'.pdf',b);$('ie').textContent='ดาวน์โหลดแล้ว'})}
+$('bPdf').onclick=pdfUI;
 addEventListener('build-new',()=>{PID=null;base=null});
 $('bSim').onclick=()=>{const A=BE.analyse(),I=A.kw*1000/(Math.sqrt(3)*400*.85),st=(h,n)=>!n?'–':h>=n?'<span class="ok">พอ</span>':`<span class="lo">ขาด ${fmt(n-h)}</span>`;
  modal(`<h2>ประเมินระบบเบื้องต้น</h2><div class="scroll"><table><tbody><tr><td>โหลดไฟฟ้าติดตั้งรวม</td><td class="n"><b>${fmt(A.kw,1)} kW</b></td><td>≈ ${fmt(I)} A ที่ 3 เฟส 400 V, pf 0.85 (ยังไม่คิด demand factor)</td></tr><tr><td>ความเย็นติดตั้งรวม</td><td class="n"><b>${fmt(A.btu)} BTU/h</b></td><td>≈ ${fmt(A.btu/12000,1)} ตัน</td></tr><tr><td>หน่วยสุขภัณฑ์</td><td class="n"><b>${fmt(A.fu)} FU</b></td><td>ใช้เลือกขนาดท่อเบื้องต้น</td></tr></tbody></table></div>
@@ -310,7 +335,7 @@ async function importFile(file,page){const ex=(file.name.split('.').pop()||'').t
 $('bMore').onclick=()=>{modal(`<h2>นำเข้าไฟล์</h2><div id="drop"><label>เลือกไฟล์ .pdf .dwg .dxf .skp หรือไฟล์งาน .json<input type="file" id="iJ" accept=".pdf,.dwg,.dxf,.skp,.json"></label><p class="note">ไฟล์ถูกอ่านในเครื่องของคุณ แล้ววางเป็นแบบอ้างอิงให้สร้างผนังหรือเขียนทับต่อได้</p></div><p class="err" id="ie" role="status"></p>
  <h2>ดาวน์โหลด</h2><div class="dl">${[['pdf','PDF ชุดแบบ A3','แปลนแยกระบบ ภาพ 3 มิติ SLD ตารางโหลด และ Report'],['d2','DWG ชุดแบบ 2 มิติ','ทุกแผ่น แยกเลเยอร์ หน่วย มม.'],['d3','DWG 3 มิติ','ผิว 3DFACE แยกเลเยอร์'],['skp','SketchUp (.skp)','SketchUp 2021 ขึ้นไป แยก Group และ Tag'],['jpg','ภาพหน้าจอ (.jpg)','มุมมองปัจจุบัน'],['json','ไฟล์งาน (.json)','สำรองและเปิดแก้ต่อใน Build']].map(([k,n,d])=>`<button data-e="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>${close}`);
  $('iJ').onchange=e=>e.target.files[0]&&importFile(e.target.files[0]);
- $('modB').querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const k=b.dataset.e,st=$('ie');b.disabled=true;st.textContent='กำลังสร้างไฟล์…';await new Promise(r=>setTimeout(r,30));
+ $('modB').querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const k=b.dataset.e,st=$('ie');if(k==='pdf'){pdfUI();return}b.disabled=true;st.textContent='กำลังสร้างไฟล์…';await new Promise(r=>setTimeout(r,30));
   try{const f={pdf:async()=>[await BIO.toPdf(),'.pdf'],d2:async()=>[await BIO.toDwg('2d'),'_plan.dwg'],d3:async()=>[await BIO.toDwg('3d'),'_3D.dwg'],skp:async()=>[await BIO.toSkp(),'.skp'],jpg:async()=>[await(await fetch(BE.snapshot())).blob(),'.jpg'],json:async()=>{const d=JSON.parse(body());if(d.ref&&BE.refData())d.refData=BIO.pack(BE.refData());return[new Blob([JSON.stringify(d)],{type:'application/json'}),'.json']}}[k];const[bl,x]=await f();dl(fn()+x,bl);st.textContent='ดาวน์โหลดแล้ว'}
   catch(x){st.textContent='สร้างไฟล์ไม่สำเร็จ: '+(x&&x.message||x)}b.disabled=false})};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&ME){if($('mod').hidden||!$('ie'))$('bMore').click();importFile(f)}});
