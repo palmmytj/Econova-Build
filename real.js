@@ -17,6 +17,7 @@ float ln(float x,float per,float w){float f=fwidth(x);float d=abs(fract(x/per+.5
     block: 'float r=floor(q.y/.2);vec2 b=vec2(q.x+mod(r,2.)*.2,q.y);float j=max(ln(b.x,.4,.005),ln(b.y,.2,.005));float id=h21(vec2(floor(b.x/.4+.5),r));sc*=(.88+.16*id)*(.92+.16*vn(q*90.));sc*=1.-.35*j;',
     panel: 'if(abs(wn.y)<.5){sc*=1.-.45*ln(q.x,1.,.004);sc*=1.-.035*ln(q.x,.1,.012);}',
     sheet: 'if(abs(wn.y)<.5){float p=fract(q.x/.25);float s=smoothstep(.08,.12,p)-smoothstep(.2,.24,p)-(smoothstep(.36,.4,p)-smoothstep(.48,.52,p));float a=1.-smoothstep(.08,.2,fwidth(q.x));bn+=tu*s*.75*a;sc*=1.-.08*a*step(.24,p)*step(p,.36);}',
+    cw: 'float j=max(ln(q.x,1.2,.03),ln(q.y,1.2,.025));sc=mix(sc,vec3(.055,.065,.07),j);diffuseColor.a=mix(diffuseColor.a,1.,j);sr+=.4*j;',
     alu: 'if(abs(wn.y)<.5)sc*=1.-.5*max(ln(q.x,1.2,.006),ln(q.y,1.2,.006));',
     plank: 'float r=floor(q.y/.14);float id=h21(vec2(r,3.));float g=fbm(vec2(q.x*1.6+id*37.,q.y*46.+id*9.));sc*=(.78+.22*id)*(.72+.5*g);sc*=1.-.6*ln(q.y,.14,.003);',
     wood: 'float g=fbm(vec2(q.x*2.2,q.y*52.+fbm(q*2.)*5.));sc*=.76+.44*g;',
@@ -28,7 +29,7 @@ float ln(float x,float per,float w){float f=fwidth(x);float d=abs(fract(x/per+.5
     ground: 'if(gK>.5){float m=fbm(q*.5),n=fbm(q*6.);sc=vec3(.105,.15,.058)*(.7+.45*m+.3*n);}else{float m=fbm(q*.35),n=fbm(q*5.);sc*=.9+.12*m+.06*n;}'
   };
   const METAL = new Set([0x9aa3ab, 0xc3c9ce, 0x8a949c, 0xb4bcc3, 0xa8b0b7, 0x9aa3a9, 0x98a2a9, 0xb6bdc3, 0x93a3ad, 0x8f99a2, 0x7d868e, 0xb7bec4, 0xb4bcc2, 0xb87333, 0xb58b2a, 0xaab4bb, 0xb6bec3, 0x9ca3af, 0xc5cbd0]), WOOD = new Set([0xc08a52, 0xb98a56, 0xcaa26c, 0xa06a3c, 0xc99c66, 0xd9b27e, 0xc89f6a, 0xcd9a63, 0xc7a27a, 0x9c6b3a, 0xa3763f, 0xd4ae7c, 0xcf9a62, 0x7a5a3c, 0x5a4030, 0x7a3b2a]), CONC = new Set([0xb3aea8, 0xb8b2ac, 0xc3beb8, 0x9b958f, 0xa8a29e, 0x9c968f, 0x8b8580, 0xa39e97, 0xd8d3cb, 0x9a948c]), LEAF = new Set([0x4f7d3a, 0x2a7046, 0x3c9560, 0x37895a, 0x2f7d4f, 0x6f9f3a]);
-  const WALL = { brick: 'plaster', gypsum: 'plaster', aac: 'plaster', aac10: 'plaster', gypfr: 'plaster', cement: 'conc', conc: 'conc', rc15: 'conc', precast: 'conc', brick2: 'brick', block: 'block', metal: 'sheet', alucom: 'alu', wood: 'plank', acous: 'acou', pvcw: 'panel' };
+  const WALL = { brick: 'plaster', gypsum: 'plaster', aac: 'plaster', aac10: 'plaster', gypfr: 'plaster', cement: 'conc', conc: 'conc', rc15: 'conc', precast: 'conc', brick2: 'brick', block: 'block', metal: 'sheet', alucom: 'alu', wood: 'plank', acous: 'acou', pvcw: 'panel', curtain: 'cw' };
   const wallSrf = k => /^iso|rockw/.test(k) ? 'panel' : WALL[k] || '';
 
   function init(o) {
@@ -76,11 +77,11 @@ vec3 hc=gl_FragColor.rgb*uExp;hc=clamp((hc*(2.51*hc+.03))/(hc*(2.43*hc+.59)+.14)
 
     // ---------- หลังสร้างฉาก ----------
     let walls = [];
-    function after(world, site, green) { walls = []; if (!RL.on) return; const bx = new THREE.Box3(); world.children.forEach(g => { if (g.userData.ground || g.type === 'GridHelper') { if (g.isMesh) g.receiveShadow = true; return; } if (g.userData.wall) walls.push(g); let mesh = 0; g.traverse(n => { if (n.isMesh) { mesh = 1; const m = n.material; n.receiveShadow = true; n.castShadow = !m.transparent || m.opacity > .6; } }); if (mesh) bx.expandByObject(g); });
-      bx.expandByPoint(new THREE.Vector3(0, 0, 0)); bx.expandByPoint(new THREE.Vector3(site.L, 0, -site.W)); bx.getCenter(C); rad = Math.max(3, bx.getSize(new THREE.Vector3()).length() / 2 * 1.02);
+    function after(world, site, green, gz = 0) { walls = []; if (!RL.on) return; const bx = new THREE.Box3(); world.children.forEach(g => { if (g.userData.ground || g.type === 'GridHelper') { if (g.isMesh) g.receiveShadow = true; return; } if (g.userData.wall) walls.push(g); let mesh = 0; g.traverse(n => { if (n.isMesh) { mesh = 1; const m = n.material; n.receiveShadow = true; n.castShadow = !m.transparent || m.opacity > .6; } }); if (mesh) bx.expandByObject(g); });
+      bx.expandByPoint(new THREE.Vector3(0, -gz, 0)); bx.expandByPoint(new THREE.Vector3(site.L, 0, -site.W)); bx.getCenter(C); rad = Math.max(3, bx.getSize(new THREE.Vector3()).length() / 2 * 1.02);
       for (const l of [sun, dome]) { const c = l.shadow.camera; c.left = c.bottom = -rad; c.right = c.top = rad; c.far = rad * 4; c.updateProjectionMatrix(); l.shadow.normalBias = Math.min(.08, rad * 2 / 2048 * 2); l.shadow.bias = -.0004; }
       if (!gnd) { gnd = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null); const m = std({ color: 0xa9aca4, roughness: .95, transparent: true, depthWrite: false }, 'ground'); m.userData.g = { value: new THREE.Vector3() }; m.userData.k = { value: 0 }; gnd.material = m; gnd.rotation.x = -Math.PI / 2; gnd.geometry.userData.keep = 1; gnd.receiveShadow = true; gnd.renderOrder = -5; gnd.userData.ground = 1; gnd.raycast = () => {}; }
-      const r = Math.max(rad * 3.2, 25); gnd.scale.set(r, r, 1); gnd.position.set(C.x, -.065, C.z); gnd.material.userData.g.value.set(C.x, C.z, r); gnd.material.userData.k.value = green ? 1 : 0; world.add(gnd); seen = null; put(sun, dirS); R.shadowMap.needsUpdate = true; RL.dirty(); }
+      const r = Math.max(rad * 3.2, 25); gnd.scale.set(r, r, 1); gnd.position.set(C.x, -.065 - gz, C.z); gnd.material.userData.g.value.set(C.x, C.z, r); gnd.material.userData.k.value = green ? 1 : 0; world.add(gnd); seen = null; put(sun, dirS); R.shadowMap.needsUpdate = true; RL.dirty(); }
     // ทะลุผนังแบบบ้านตุ๊กตา: ผนังนอกด้านที่กล้องอยู่จึงโปร่ง ด้านอื่นทึบตามจริง
     let seen = null; function ghosts(cam) { let k = ''; const p = cam.position, f = []; for (const g of walls) { const w = g.userData.wall, on = w.x && !cam.isOrthographicCamera && (p.x - w.p.x) * w.n.x + (p.z - w.p.z) * w.n.z > .05; f.push(on); k += on ? 1 : 0; } if (k === seen) return; seen = k; walls.forEach((g, i) => g.children.forEach(n => { if (n.userData.wm) { n.material = f[i] ? n.userData.wg : n.userData.wm; n.castShadow = !f[i] && n.userData.wm.opacity > .6; } else if (n.userData.we) n.visible = f[i]; })); if (walls.length) R.shadowMap.needsUpdate = true; }
 
@@ -103,7 +104,7 @@ vec3 hc=gl_FragColor.rgb*uExp;hc=clamp((hc*(2.51*hc+.03))/(hc*(2.43*hc+.59)+.14)
       if (mv) { km.set(M, 0); km.set(P, 16); if (RL.n) { rest(); RL.n = 0; } dirty = false; ghosts(cam); R.render(scene, cam); if (tl && now - tl < 400) { slow = slow * .9 + (now - tl) * .1; if (slow > 75 && lvl < 2) { lvl++; slow = 30; if (lvl === 1) { R.setPixelRatio(1); o.size(); } else RL.max = 24; } } tl = t0 = now; return true; }
       tl = 0; if (!RL.still || !okF || RL.n >= RL.max || now - t0 < 260 || document.hidden) return false; R.getDrawingBufferSize(sz); rts(sz.x, sz.y); const s = performance.now(); do { sample(cam, RL.n++, sz.x, sz.y); } while (RL.n < RL.max && performance.now() - s < 9 && RL.n % 4); if (RL.n >= Math.min(12, RL.max)) show(RL.n, RL.n >= RL.max ? 1 : .22); if (RL.n >= RL.max) rest(); return false; };
     // ภาพนิ่งคุณภาพสูง (ใช้กับรายงานและปุ่มบันทึกภาพ)
-    RL.hq = (cam, w, h, n) => { ghosts(cam); if (!okF) { R.render(scene, cam); return; } rts(w, h); for (let i = 0; i < n; i++) sample(cam, i, w, h); show(n, 1); rest(); RL.n = 0; dirty = true; };
+    RL.hq = (cam, w, h, n) => { ghosts(cam); if (!okF) { R.render(scene, cam); return; } rts(w, h); const gl = R.getContext(), px = new Uint8Array(4), t = performance.now(); let k = 0; while (k < n && (k < 6 || performance.now() - t < 7000)) { sample(cam, k++, w, h); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } show(k, 1); rest(); RL.n = 0; dirty = true; };
     return Object.assign(RL, { mat, floorMap, roomFloor, wallSrf, set, base, day, after, bg, A });
   }
   window.BREAL = { init };

@@ -1,11 +1,12 @@
 // ECO NOVA Build — ความเข้ากันได้ของงานที่บันทึกไว้: รุ่นไฟล์ แช่ค่าสเปกไว้กับชิ้นงาน และรองรับรายการที่โปรแกรมรุ่นนี้ไม่รู้จัก
 // กฎ: ห้ามลบหรือเปลี่ยนชื่อ key ใน LIB.items / rooms / walls / systems ถ้าจำเป็นให้ใส่คู่ เก่า→ใหม่ ใน ALIAS และเพิ่ม VER เมื่อรูปแบบไฟล์เปลี่ยน
+// รุ่น 4: หลายชั้น fl {cur,h,name,st:[null|{items,elec,water}],roof,sty} · items = ชั้นที่ cur (z นับจากพื้นชั้นนั้น)
 // รุ่น 3: มีลายเส้นปากกา type ink {pts,c,w} (งานที่ไม่มีลายเส้นยังบันทึกเป็นรุ่น 2)
 // รุ่น 2: ทุก eq มี w,d,h,z,load,lm,btu,cfm,fu ของตัวเอง · ชั้นอาคารในอนาคตใช้ field lvl (ไม่มี = ชั้น 1)
 (function () {
-  const LIB = window.BLIB, VER = 3, ALIAS = { items: {}, rooms: {}, walls: {}, systems: {} }, FZ = ['w', 'd', 'h', 'z', 'load', 'lm', 'btu', 'cfm', 'fu'], num = v => typeof v === 'number' && isFinite(v);
+  const LIB = window.BLIB, VER = 4, ALIAS = { items: {}, rooms: {}, walls: {}, systems: {} }, FZ = ['w', 'd', 'h', 'z', 'load', 'lm', 'btu', 'cfm', 'fu'], num = v => typeof v === 'number' && isFinite(v);
   // แช่สเปก: แคตตาล็อกเปลี่ยนภายหลัง งานเดิมต้องไม่เปลี่ยนตาม
-  function freeze(S) { for (const i of S.items) if (i.type === 'eq') { const s = LIB.items[i.k]; if (s) for (const f of FZ) if (i[f] === undefined && s[f] !== undefined) i[f] = s[f]; } S.v = S.items.some(i => i.type === 'ink') ? 3 : 2; return S; }
+  function freeze(S) { for (const i of S.items) if (i.type === 'eq') { const s = LIB.items[i.k]; if (s) for (const f of FZ) if (i[f] === undefined && s[f] !== undefined) i[f] = s[f]; } S.v = S.items.some(i => i.type === 'ink') ? 3 : 2; if (S.fl) { S.fl.st.forEach(f => f && freeze(f)); S.fl.st.forEach(f => f && delete f.v); S.v = 4; } return S; }
   const thaw = i => { for (const f of FZ) delete i[f]; return i; }; // ใช้ตอนเปลี่ยนชนิดอุปกรณ์
   const oldSig = S => { let h = 0; for (const c of JSON.stringify(S.items.filter(i => i.type === 'eq' && (i.load ?? (LIB.items[i.k] || {}).load) && !i.auto).map(i => [i.k, i.x, i.y, i.load, i.qty, i.st === 'demo']))) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
   function migrate(d) {
@@ -20,8 +21,9 @@
       if (i.type === 'wall') { i.mat = al('walls', i.mat); need('walls', i.mat, () => ({ ...LIB.walls.gypsum, name: `ไม่รู้จัก: ${i.mat}`, unk: 1 })); }
       if (i.type === 'mep') { i.sys = al('systems', i.sys); need('systems', i.sys, () => ({ ...Object.values(LIB.systems)[0], name: `ไม่รู้จัก: ${i.sys}`, unk: 1 })); }
     }
+    let fm = ''; if (d.fl) { const f = d.fl; if (!Array.isArray(f.h) || !Array.isArray(f.st) || f.h.length !== f.st.length || !(f.cur >= 0 && f.cur < f.h.length) || !f.h.every(num) || f.st.some((s, i) => i !== f.cur && !(s && Array.isArray(s.items)))) { (d.dropped = d.dropped || []).push(f); delete d.fl; bad++; } else f.st.forEach((s, i) => { if (i === f.cur) { f.st[i] = null; return; } const q = migrate({ v: 2, items: s.items }); s.items = q.d.items; if (q.msg) fm = q.msg; }); }
     freeze(d); if (fresh && window.BM) d.elec.sig = window.BM.stale(d);
-    const m = []; if (unk.size) m.push(`มี ${n} ชิ้นที่โปรแกรมรุ่นนี้ไม่รู้จัก แสดงเป็นกล่องเทาไว้ก่อน ข้อมูลยังอยู่ครบ`); if (bad) m.push(`ข้ามข้อมูลเสีย ${bad} รายการ`); return { d, msg: m.join(' · '), dup };
+    const m = []; if (unk.size) m.push(`มี ${n} ชิ้นที่โปรแกรมรุ่นนี้ไม่รู้จัก แสดงเป็นกล่องเทาไว้ก่อน ข้อมูลยังอยู่ครบ`); if (bad) m.push(`ข้ามข้อมูลเสีย ${bad} รายการ`); if (fm && !m.length) m.push(fm); return { d, msg: m.join(' · '), dup };
   }
   window.BCOMP = { VER, migrate, freeze, thaw, ALIAS };
 })();

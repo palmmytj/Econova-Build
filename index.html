@@ -119,6 +119,7 @@ td.n{text-align:right;white-space:nowrap}
  .lib{max-height:260px;overflow:auto}
 }
 @media print{body>*:not(#mod){display:none!important}#mod{position:static;background:none;display:block;padding:0}#modB{max-height:none;width:100%}#modB .row,.cno{display:none!important}body{overflow:visible}}
+#flr{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px;z-index:4}#flr[hidden]{display:none}#flr button{min-height:36px;padding:4px 12px;background:#fffffff0;border:1px solid #cfdcd5;border-radius:8px;font-size:13px}#flr button[aria-pressed=true]{background:var(--em);color:#fff;border-color:var(--em)}
 </style>
 </head>
 <body>
@@ -143,7 +144,7 @@ td.n{text-align:right;white-space:nowrap}
 <main>
   <aside class="l"><section><h2>ตัวเลือกเครื่องมือ</h2><div id="toolOpts"></div></section></aside>
   <div class="view"><canvas id="cv" aria-label="พื้นที่ออกแบบ 3 มิติ"></canvas><div id="lbs"></div><div id="draftInfo"></div><div id="toast" role="status" hidden></div><div id="lxP" hidden></div>
-    <div id="zoneP" hidden></div><div id="lightBar" hidden><div class="lxr"><label for="lxH">เวลา <b id="lxHt"></b></label><input id="lxH" type="range" min="0" max="23.75" step="0.25"><button id="lxDay">เที่ยงวัน</button><button id="lxNight">กลางคืน</button><label class="ck"><input id="lxOn" type="checkbox" checked> เปิดไฟ</label><label class="ck"><input id="lxHeat" type="checkbox"> แผนที่ lux</label><button id="lxX">ปิด</button></div><div id="lxLeg" hidden></div>
+    <div id="zoneP" hidden></div><div id="flr" role="group" aria-label="ชั้นอาคาร"></div><div id="lightBar" hidden><div class="lxr"><label for="lxH">เวลา <b id="lxHt"></b></label><input id="lxH" type="range" min="0" max="23.75" step="0.25"><button id="lxDay">เที่ยงวัน</button><button id="lxNight">กลางคืน</button><label class="ck"><input id="lxOn" type="checkbox" checked> เปิดไฟ</label><label class="ck"><input id="lxHeat" type="checkbox"> แผนที่ lux</label><button id="lxX">ปิด</button></div><div id="lxLeg" hidden></div>
     <details><summary>ความสว่างรายห้อง</summary><div class="scroll"><table><thead><tr><th>ห้อง</th><th>เฉลี่ย / เป้า</th><th>ต่ำสุด</th><th>W/ตร.ม.</th></tr></thead><tbody id="lxT"></tbody></table></div><p class="note">คำนวณที่ระดับ 0.75 ม. ตัวคูณบำรุงรักษา 0.8 ผนังบังแสง แต่ยังไม่คิดเงาจากชั้นวางและเครื่องจักร แสงธรรมชาติคิดท้องฟ้ามีเมฆผ่านหน้าต่าง เป้าหมายแก้ได้ที่คุณสมบัติห้อง ใช้ไฟล์ IES ของโคมจริงยืนยันอีกครั้ง</p></details></div>
     <div id="agBox" hidden><div class="agh"><b>Agent ออกแบบและตรวจแบบ</b><button id="agX">ปิด</button></div><form id="agF"><input id="agQ" aria-label="สั่งหรือถาม Agent" placeholder="เช่น บ้าน 3 นอน 2 น้ำ 120 ตร.ม. จอดรถ 1 คัน"><button class="pri">ส่ง</button></form><div id="agBody"></div></div></div>
   <aside class="r">
@@ -182,6 +183,7 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="client.js?v=15"></script>
 <script src="calc.js?v=15"></script>
 <script src="house.js?v=15"></script>
+<script src="office.js?v=15"></script>
 <script src="agent.js?v=15"></script>
 <script>
 {
@@ -220,6 +222,8 @@ $('vIso').onclick=()=>BE.fit('iso');$('vTop').onclick=()=>BE.fit('top');$('vEye'
 const tog=(id,f)=>$(id).onclick=()=>{const v=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',v);f(v)};
 tog('tReal',v=>{BE.setReal(v);try{localStorage.setItem('bReal',v?1:0)}catch(e){}});{let v=true;try{v=localStorage.getItem('bReal')!=='0'}catch(e){}$('tReal').setAttribute('aria-pressed',v);setTimeout(()=>BE.setReal(v),0)}
 $('bPhoto').onclick=()=>{const b=$('bPhoto');if(b.disabled)return;b.disabled=true;BE.toast('กำลังถ่ายภาพ…');setTimeout(()=>{try{const h=$('cv').clientHeight/$('cv').clientWidth,W=2400,s=BE.shot('cur',W,Math.round(W*h),{real:true,sky:true,labels:false,n:48}),a=document.createElement('a');a.href=s.url;a.download=(BE.get().name||'ECO NOVA Build')+'.jpg';a.click();BE.toast('บันทึกภาพแล้ว')}catch(e){BE.toast('ถ่ายภาพไม่สำเร็จ '+e.message)}b.disabled=false},60)};
+{const el=$('flr');let fk='';const ui=()=>{const S=BE.get(),n=BE.FL.n(),c=BE.FL.cur(),al=BE.viewAll(),k=[n,c,al,!!S.fl,S.items.length>0,JSON.stringify(S.fl&&S.fl.name||0)].join();if(k===fk)return;fk=k;const L=[];if(S.fl)L.push(`<button data-f="all" aria-pressed="${al}">ทั้งอาคาร</button>`);if(S.fl)for(let i=n-1;i>=0;i--)L.push(`<button data-f="${i}" aria-pressed="${!al&&i===c}">${esc(BE.FL.name(i))}</button>`);if(S.items.some(i=>i.type==='wall'))L.push(`<button data-f="add" title="คัดลอกผนังนอก เสา และบันไดขึ้นไปเป็นชั้นใหม่">+ เพิ่มชั้น</button>`);if(S.fl&&n>1&&!al)L.push(`<button data-f="del" title="ลบชั้นที่เปิดอยู่">ลบชั้นนี้</button>`);el.innerHTML=L.join('');el.hidden=!L.length};
+el.onclick=e=>{const f=e.target.dataset.f;if(!f)return;if(f==='all'){BE.FL.all(!BE.viewAll());if(BE.viewAll())BE.fit('iso')}else if(f==='add'){BE.FL.add();toast('เพิ่มชั้นแล้ว วางห้องและอุปกรณ์ของชั้นนี้ต่อได้เลย')}else if(f==='del'){if(confirm(`ลบ${BE.FL.name(BE.FL.cur())}พร้อมของทั้งหมดในชั้น ใช่ไหม (กดย้อนกลับได้)`))BE.FL.del(BE.FL.cur())}else BE.FL.go(+f);ui()};setInterval(ui,300)}
 tog('tCut',BE.setCut);tog('tXr',BE.setXray);tog('tLab',BE.setLabels);$('tDim').onclick=()=>{const v=!BE.get().dims;BE.setDims(v);$('tDim').setAttribute('aria-pressed',v)};setInterval(()=>$('tDim').setAttribute('aria-pressed',!!BE.get().dims),800);
 const leave=()=>!dirty()||confirm('งานปัจจุบันยังไม่ได้บันทึก ต้องการทิ้งแล้วไปต่อไหม');
 
