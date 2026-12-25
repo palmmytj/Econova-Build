@@ -62,13 +62,14 @@ aside section{margin-bottom:18px}
 #lxLeg i{display:block;height:10px;border-radius:5px;margin-top:6px}#lxLeg span{display:flex;justify-content:space-between;font-size:12px}
 #lightBar summary,#agBody summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px}
 #agBox{position:absolute;right:0;top:0;bottom:0;width:min(400px,100%);background:#fff;border-left:1px solid var(--ln);display:flex;flex-direction:column;z-index:3}
-#agBox.busy #agBody{opacity:.4}.agh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}
+#agBox.busy #agBody{opacity:.4}@media(min-width:1101px){main.ag{grid-template-columns:minmax(0,1fr) 400px 270px}main.ag.tl{grid-template-columns:282px minmax(0,1fr) 400px 270px}main.ag:not(.tl)>aside.l{display:none}main.ag{grid-template-rows:minmax(0,1fr)}main>#agBox{position:static;width:auto;min-height:0;overflow:hidden}}.agh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}
 #agF{display:flex;gap:6px;padding:0 12px 8px}#agBody{overflow:auto;padding:0 12px 16px;flex:1}
 .agt{display:flex;gap:12px;align-items:center}.agt strong{width:56px;height:56px;border:4px solid;border-radius:50%;display:grid;place-items:center;font-size:20px;flex:none}
 #agBody details{border-top:1px solid var(--ln);margin-top:8px}#agBody summary small{margin-left:auto;color:var(--mut)}
 .agi{background:var(--pn);border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:14px}.agi p{margin:0 0 4px}.agi span{font-size:12px;border-radius:4px;padding:1px 6px;margin-right:6px;color:#fff;background:var(--em)}
 .agi.y span{background:#5b6b64}.agi.o span{background:#a65f00}.agi.r span{background:var(--red)}
-.agn{background:#e3f5ec;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px}.agn ul{margin:4px 0 0;padding-left:18px}
+.hop{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}.hop button{display:flex;flex-direction:column;gap:2px;padding:6px;min-height:0;text-align:left;font-size:13px;background:#fff;color:#04140d}.hop svg{width:100%;height:112px;margin-bottom:4px}.hop span{font-size:12px;color:var(--mut)}.hop button[aria-pressed=true]{border-color:#007a4d;box-shadow:0 0 0 2px #007a4d}
+.agn{background:#e3f5ec;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px}.fg textarea{width:100%;font:inherit;padding:8px;border:1px solid #cfdcd5;border-radius:8px;resize:vertical}.agn.bad{background:#fde8e8}.cu{display:flex;gap:4px;align-items:center}.cu select{width:auto;flex:none}.cu input{min-width:0}#cR h3{margin:16px 0 6px;font-size:16px}#cR ul{margin:4px 0;padding-left:20px}.agn ul{margin:4px 0 0;padding-left:18px}
 .fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 10px}
 #toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#04140d;color:#fff;border-radius:8px;padding:8px 14px;z-index:4}
 .pf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
@@ -96,7 +97,7 @@ aside section{margin-bottom:18px}
 .tp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .tp button{min-height:72px;text-align:left}
 .tp b{display:block}.tp small{color:var(--mut)}
-.pi{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ln);padding:8px 0;flex-wrap:wrap}
+.pi[hidden]{display:none!important}.pi{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ln);padding:8px 0;flex-wrap:wrap}
 .pi small{display:block;color:var(--mut)}
 .scroll{overflow-x:auto}
 .lay{max-height:200px;overflow:auto;border:1px solid var(--ln);border-radius:8px;padding:0 8px;margin:6px 0}
@@ -117,7 +118,7 @@ td.n{text-align:right;white-space:nowrap}
  aside.l,aside.r{border:0;border-top:1px solid var(--ln);max-height:none}
  .lib{max-height:260px;overflow:auto}
 }
-@media print{body>*:not(#mod){display:none!important}#mod{position:static;background:none;display:block;padding:0}#modB{max-height:none;width:100%}#modB .row{display:none}body{overflow:visible}}
+@media print{body>*:not(#mod){display:none!important}#mod{position:static;background:none;display:block;padding:0}#modB{max-height:none;width:100%}#modB .row,.cno{display:none!important}body{overflow:visible}}
 </style>
 </head>
 <body>
@@ -127,8 +128,8 @@ td.n{text-align:right;white-space:nowrap}
   <img src="logo.png" alt="ECO NOVA Engineering"><h1>Build</h1>
   <input id="pName" aria-label="ชื่อโปรเจกต์">
   <div class="tg"><button id="bNew">สร้างใหม่</button><button id="bOpen">เปิด</button><button id="bSave" class="pri">บันทึก</button><button id="bShare">แชร์</button><button id="bMore">นำเข้า / ดาวน์โหลด</button></div>
-  <div class="tg"><button id="bAgent" aria-pressed="false">Agent ออกแบบ</button><button id="bSim">ประเมินระบบ</button></div>
-  <div class="tg"><button id="bBoq">Report วัสดุ</button><button id="bPdf">PDF ชุดแบบ</button></div>
+  <div class="tg"><button id="bAgent" aria-pressed="false">Agent ออกแบบ</button><button id="bCalc">คำนวณ</button><button id="bSim">ประเมินระบบ</button></div>
+  <div class="tg"><button id="bBoq">Report วัสดุ</button><button id="bCli">รายงานลูกค้า</button><button id="bPdf">PDF ชุดแบบ</button></div>
   <span id="who">ยังไม่ได้เข้าสู่ระบบ</span><button id="bLog">เข้าสู่ระบบ</button>
 </header>
 <nav class="tools" aria-label="เครื่องมือ">
@@ -144,7 +145,7 @@ td.n{text-align:right;white-space:nowrap}
   <div class="view"><canvas id="cv" aria-label="พื้นที่ออกแบบ 3 มิติ"></canvas><div id="lbs"></div><div id="draftInfo"></div><div id="toast" role="status" hidden></div><div id="lxP" hidden></div>
     <div id="zoneP" hidden></div><div id="lightBar" hidden><div class="lxr"><label for="lxH">เวลา <b id="lxHt"></b></label><input id="lxH" type="range" min="0" max="23.75" step="0.25"><button id="lxDay">เที่ยงวัน</button><button id="lxNight">กลางคืน</button><label class="ck"><input id="lxOn" type="checkbox" checked> เปิดไฟ</label><label class="ck"><input id="lxHeat" type="checkbox"> แผนที่ lux</label><button id="lxX">ปิด</button></div><div id="lxLeg" hidden></div>
     <details><summary>ความสว่างรายห้อง</summary><div class="scroll"><table><thead><tr><th>ห้อง</th><th>เฉลี่ย / เป้า</th><th>ต่ำสุด</th><th>W/ตร.ม.</th></tr></thead><tbody id="lxT"></tbody></table></div><p class="note">คำนวณที่ระดับ 0.75 ม. ตัวคูณบำรุงรักษา 0.8 ผนังบังแสง แต่ยังไม่คิดเงาจากชั้นวางและเครื่องจักร แสงธรรมชาติคิดท้องฟ้ามีเมฆผ่านหน้าต่าง เป้าหมายแก้ได้ที่คุณสมบัติห้อง ใช้ไฟล์ IES ของโคมจริงยืนยันอีกครั้ง</p></details></div>
-    <div id="agBox" hidden><div class="agh"><b>Agent ออกแบบและตรวจแบบ</b><button id="agX">ปิด</button></div><form id="agF"><input id="agQ" aria-label="สั่งหรือถาม Agent" placeholder="เช่น โรงงาน 40x20 สูง 8 มีออฟฟิศ 8x6"><button class="pri">ส่ง</button></form><div id="agBody"></div></div></div>
+    <div id="agBox" hidden><div class="agh"><b>Agent ออกแบบและตรวจแบบ</b><button id="agX">ปิด</button></div><form id="agF"><input id="agQ" aria-label="สั่งหรือถาม Agent" placeholder="เช่น บ้าน 3 นอน 2 น้ำ 120 ตร.ม. จอดรถ 1 คัน"><button class="pri">ส่ง</button></form><div id="agBody"></div></div></div>
   <aside class="r">
     <section><h2>คุณสมบัติ</h2><div id="props"></div></section>
     <section><h2>ขนาดพื้นที่</h2><div class="pf">
@@ -163,31 +164,39 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="lib.js?v=12"></script>
-<script src="models.js?v=12"></script>
-<script src="catalog.js?v=12"></script>
-<script src="catalog2.js?v=12"></script>
-<script src="catalog3.js?v=12"></script>
-<script src="openings.js?v=12"></script>
-<script src="app.js?v=12"></script>
-<script src="light.js?v=12"></script>
-<script src="mep.js?v=12"></script>
-<script src="report.js?v=12"></script>
-<script src="io.js?v=12"></script>
-<script src="sheets.js?v=12"></script>
-<script src="agent.js?v=12"></script>
+<script src="lib.js?v=13"></script>
+<script src="models.js?v=13"></script>
+<script src="catalog.js?v=13"></script>
+<script src="catalog2.js?v=13"></script>
+<script src="catalog3.js?v=13"></script>
+<script src="openings.js?v=13"></script>
+<script src="compat.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<script src="light.js?v=13"></script>
+<script src="mep.js?v=13"></script>
+<script src="report.js?v=13"></script>
+<script src="io.js?v=13"></script>
+<script src="sheets.js?v=13"></script>
+<script src="client.js?v=13"></script>
+<script src="calc.js?v=13"></script>
+<script src="house.js?v=13"></script>
+<script src="agent.js?v=13"></script>
 <script>
 {
 const $=i=>document.getElementById(i),BE=window.BE,esc=BE.esc,fmt=BE.fmt,toast=BE.toast;
-const SB_URL='https://qpbagdjxcerrgbgcdovd.supabase.co',SB_KEY='sb_publishable_vlPefCe_DP4Xo8UEbniq-w_pXa33aIP',DOM='trip.econovaengineer.com',KEY='build.v1';
+const SB_URL='https://qpbagdjxcerrgbgcdovd.supabase.co',SB_KEY='sb_publishable_vlPefCe_DP4Xo8UEbniq-w_pXa33aIP',DOM='trip.econovaengineer.com',KEY='build.v1',DK='build.d2.';
 const toEmail=u=>{u=String(u||'').trim().toLowerCase();return u.includes('@')?u:u+'@'+DOM};
-let sb=null,ME=null,PID=null,saved='',base=null; // PID=โปรเจกต์บนคลาวด์ base=updated_at ตอนเปิด
-const body=()=>JSON.stringify(BE.get()),dirty=()=>body()!==saved;
+let sb=null,ME=null,PID=null,saved='',base=null,keepBad=0; // PID=โปรเจกต์บนคลาวด์ base=updated_at ตอนเปิด
+const hs=t=>{let a=5381;for(let i=0;i<t.length;i++)a=(a*33^t.charCodeAt(i))|0;return t.length+':'+a},body=()=>JSON.stringify(BCOMP.freeze(BE.get())),mark=()=>hs(body()),dirty=()=>mark()!==saved;
+// งานค้างในเครื่อง: แยกตามบัญชีและแท็บ ไม่ทับกัน
+let TAB='';try{TAB=sessionStorage.getItem('build-tab')||''}catch(e){}const newTab=()=>{TAB=Math.random().toString(36).slice(2,8);try{sessionStorage.setItem('build-tab',TAB)}catch(e){}};if(!TAB)newTab();
+const hold=()=>{if(navigator.locks)navigator.locks.request('build-'+TAB,{ifAvailable:true},l=>l?new Promise(()=>{}):(newTab(),setTimeout(hold,0),null)).catch(()=>{})};hold();
+const drafts=async uid=>{let live=[];try{live=(await navigator.locks.query()).held.map(l=>l.name.slice(6))}catch(e){}const o=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(DK+uid+'.'))try{const d=JSON.parse(localStorage.getItem(k)),t=k.split('.').pop();o.push({...d,k,mine:t===TAB,live:t!==TAB&&live.includes(t)})}catch(e){}}return o.sort((a,b)=>b.t-a.t)};
 const modal=(h,sm)=>{$('modB').className=sm?'sm':'';$('modB').innerHTML=h;$('mod').hidden=!h};
 $('mod').addEventListener('click',e=>{if(e.target===$('mod')||e.target.dataset.x!==undefined)modal('')});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mod').hidden)modal('')});
 const close='<button data-x>ปิด</button>';
-const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({PID,base,saved,S:BE.get()}))}catch(e){}};
+const keep=()=>{if(!ME)return;try{const b=body();localStorage.setItem(DK+ME.id+'.'+TAB,`{"PID":${JSON.stringify(PID)},"base":${JSON.stringify(base)},"saved":${JSON.stringify(saved)},"d":${hs(b)!==saved},"t":${Date.now()},"S":${b}}`);keepBad=0}catch(e){if(!keepBad++)toast('เครื่องนี้เก็บงานค้างไม่ได้ (พื้นที่เต็ม) กด "บันทึก" ขึ้นระบบก่อนปิดหน้า')}};
 function sync(){const S=BE.get();if(document.activeElement!==$('pName'))$('pName').value=S.name;
  for(const[i,k]of[['sL','L'],['sW','W'],['sH','H'],['sG','grid']])if(document.activeElement!==$(i))$(i).value=S.site[k];
  for(const[i,k]of[['sX','bayX'],['sY','bayY']])if(document.activeElement!==$(i))$(i).value=S.site[k]||'';refPanel();if(!$('zoneP').hidden)zoneUI();keep()}
@@ -211,7 +220,7 @@ tog('tCut',BE.setCut);tog('tXr',BE.setXray);tog('tLab',BE.setLabels);$('tDim').o
 const leave=()=>!dirty()||confirm('งานปัจจุบันยังไม่ได้บันทึก ต้องการทิ้งแล้วไปต่อไหม');
 
 $('bNew').onclick=()=>{modal(`<h2>สร้างโปรเจกต์ใหม่</h2><div class="tp">${[['blank','เปล่า','กำหนดขนาดเอง'],['house','บ้าน','ชั้นเดียว 2 ห้องนอน'],['factory','โรงงาน','40 × 24 ม. สูง 9 ม.'],['clean','คลีนรูม','ISO 7 + Gowning'],['dgwh','คลังสินค้า DG','40 × 18 ม. สูง 9 ม.']].map(([k,n,d])=>`<button data-t="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div><p class="note">เทมเพลตเป็นตัวอย่างให้แก้ต่อ ไม่ใช่แบบก่อสร้าง</p>${close}`);
- $('modB').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(!leave())return;PID=null;base=null;BE.template(b.dataset.t);saved=body();keep();modal('')})};
+ $('modB').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(!leave())return;PID=null;base=null;BE.template(b.dataset.t);saved=mark();keep();modal('')})};
 
 // ===== ประตูเข้าใช้: ต้องเข้าสู่ระบบและมีสิทธิ์ก่อนจึงเห็นหน้าออกแบบ =====
 function gate(show,msg=''){const g=$('gate');document.querySelectorAll('body>header,body>nav,body>main,#mod').forEach(e=>e.inert=show);if(show){modal('');$('gw').hidden=true;$('gf').hidden=false;$('ge').textContent=msg;$('gb').disabled=false}g.hidden=!show}
@@ -219,8 +228,11 @@ $('gate').addEventListener('keydown',e=>e.stopPropagation());
 $('gf').addEventListener('submit',async e=>{e.preventDefault();$('ge').textContent='';if(!sb){$('ge').textContent='เชื่อมต่อฐานข้อมูลไม่ได้ ลองรีเฟรชหน้า';return}$('gb').disabled=true;
   try{const{data,error}=await sb.auth.signInWithPassword({email:toEmail($('gu').value),password:$('gp').value});if(error)throw error;const m=await setUser(data.user);if(m)throw{message:m}}
   catch(x){gate(true,/invalid login/i.test(x.message)?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง':x.message||'เชื่อมต่อไม่ได้')}$('gp').value=''});
-// เครื่องเดียวกันแต่คนละบัญชี: ไม่แสดงงานค้างของคนก่อน
-function ownDraft(id){let o='';try{o=localStorage.getItem('build-uid')||'';localStorage.setItem('build-uid',id)}catch(e){}if(o&&o!==id){PID=null;base=null;BE.template('blank');saved=body();keep();sync()}}
+// เปิดงานค้างของบัญชีนี้: แท็บเดิมก่อน แล้วจึงงานล่าสุดที่ไม่ได้เปิดอยู่ในแท็บอื่น
+async function ownDraft(id){let old=null;try{const u=localStorage.getItem('build-uid');if(!u||u===id){old=JSON.parse(localStorage.getItem(KEY));if(old)old.saved=old.saved?hs(old.saved):'';localStorage.removeItem(KEY)}localStorage.setItem('build-uid',id)}catch(e){}
+ const L=await drafts(id),d=L.find(x=>x.mine)||L.find(x=>!x.live)||old;PID=null;base=null;
+ try{if(d&&d.S&&Array.isArray(d.S.items)){load(d.S);PID=d.PID;base=d.base;saved=d.d===false?mark():d.saved||'';if(d.k&&!d.mine)localStorage.removeItem(d.k)}else{BE.template('house');saved=mark()}}catch(x){toast(x.message);BE.template('blank');saved=mark()}
+ for(const x of L.filter(x=>!x.mine&&!x.live&&x!==d&&(!x.d||Date.now()-x.t>30*864e5)))localStorage.removeItem(x.k);keep();sync()}
 async function setUser(u){let msg='';
  if(u&&ME&&ME.id===u.id)return'';
  if(u){const{data:p,error}=await sb.from('profiles').select('full_name,email,role,perms,active').eq('id',u.id).maybeSingle();
@@ -229,25 +241,29 @@ async function setUser(u){let msg='';
   else{const mgr=p.role==='admin'||(p.perms||[]).includes('users');let ok=mgr;
    if(!ok){const{data:a}=await sb.from('build_access').select('user_id').eq('user_id',u.id).maybeSingle();ok=!!a}
    if(ok)ME={id:u.id,name:p.full_name||p.email,mgr};else msg='บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้ Build กรุณาติดต่อผู้ดูแลระบบ'}}
- if(!u||msg)ME=null;if(ME)ownDraft(ME.id);gate(!ME,msg);if(ME)setTimeout(openLink,0);
+ if(!u||msg)ME=null;if(ME)await ownDraft(ME.id);gate(!ME,msg);if(ME)setTimeout(openLink,0);
  $('who').textContent=ME?ME.name:'ยังไม่ได้เข้าสู่ระบบ';$('bLog').textContent=ME?'ออกจากระบบ':'เข้าสู่ระบบ';return msg}
 const need=f=>{if(!sb){toast('เชื่อมต่อฐานข้อมูลไม่ได้');return}ME?f():gate(true)};
 $('bLog').onclick=async()=>{if(dirty()&&!confirm('งานนี้ยังไม่ได้บันทึกขึ้นระบบ จะเก็บไว้ในเครื่องนี้ให้บัญชีเดิมเปิดต่อ ออกจากระบบไหม'))return;keep();if(sb)await sb.auth.signOut();await setUser(null)};
 
-async function save(){const S=BE.get(),name=(S.name||'').trim()||'โปรเจกต์ใหม่',snap=body(),data=JSON.parse(snap),row={name,kind:S.kind||'building',data};let big=false;
+const expired=x=>{if(!/jwt|token.*expired|session/i.test(x&&x.message||''))return false;keep();ME=null;gate(true,'หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบอีกครั้งแล้วกดบันทึก งานยังอยู่ครบ');return true};
+const ask3=([t,s],o)=>new Promise(res=>{modal(`<h2>${esc(t)}</h2><p>${esc(s)}</p><div class="row"><button class="pri" data-q="copy">บันทึกเป็นสำเนาของฉัน</button>${o?'<button data-q="open">เปิดฉบับบนระบบในแท็บใหม่</button>':''}<button data-q="">ยังไม่บันทึก</button></div>`,1);$('modB').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{modal('');res(b.dataset.q)})});
+async function save(){const S=BE.get(),name=(S.name||'').trim()||'โปรเจกต์ใหม่',data=JSON.parse(body()),row={name,kind:S.kind||'building',data};let big=false,snap=body();
  if(S.ref&&BE.refData()){const r=BIO.pack(BE.refData());if(JSON.stringify(r).length<4e6)data.refData=r;else big=true}$('bSave').disabled=true;
  try{let r;
   if(PID){r=await sb.from('build_projects').update(row).eq('id',PID).eq('updated_at',base).select('id,updated_at').maybeSingle();if(r.error)throw r.error;
-   if(!r.data){const q=await sb.from('build_projects').select('id').eq('id',PID).maybeSingle();
-    if(q.data&&!confirm('มีการแก้โปรเจกต์นี้จากที่อื่น หรือพี่มีสิทธิ์ดูอย่างเดียว ต้องการบันทึกเป็นสำเนาใหม่ไหม'))return;PID=null}}
+   if(!r.data){const{data:q}=await sb.from('build_projects').select('id,owner,owner_name,share,updated_at').eq('id',PID).maybeSingle(),mine=q&&(q.owner===ME.id||q.share==='edit');
+    if(q&&mine&&q.updated_at===base)throw new Error('ระบบไม่รับการบันทึก ลองใหม่อีกครั้ง');
+    const a=await ask3(!q?['ไม่พบงานนี้บนระบบแล้ว','เจ้าของอาจลบหรือเลิกแชร์ไปแล้ว งานบนหน้าจอยังอยู่ครบ']:!mine?['งานนี้เปิดดูได้อย่างเดียว',`เป็นงานของ ${q.owner_name||'ทีม'} ถ้าต้องการเก็บที่แก้ไว้ ให้บันทึกเป็นสำเนาของคุณ`]:['มีคนบันทึกงานนี้หลังจากที่คุณเปิด',`ฉบับบนระบบบันทึกเมื่อ ${new Date(q.updated_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})} ระบบไม่บันทึกทับให้ เพื่อไม่ให้งานของอีกคนหาย`],mine&&q);
+    if(a==='open'){const id=PID;keep();const w=window.open(location.pathname+'?p='+id,'_blank');if(!w)toast('เบราว์เซอร์บล็อกแท็บใหม่ เปิดจากปุ่ม "เปิด" แทนได้');return}if(a!=='copy')return;PID=null;row.name=data.name=name.replace(/ \(สำเนา.*\)$/,'')+` (สำเนา ${ME.name})`;BE.get().name=row.name;snap=body();sync()}}
   if(!PID){r=await sb.from('build_projects').insert({...row,owner_name:ME.name}).select('id,updated_at').single();if(r.error)throw r.error}
-  PID=r.data.id;base=r.data.updated_at;saved=snap;keep();toast(big?'บันทึกแล้ว แต่แบบอ้างอิงใหญ่เกิน 4 MB จึงเก็บไว้เฉพาะเครื่องนี้':'บันทึกแล้ว')}
- catch(x){toast('บันทึกไม่สำเร็จ: '+(x.message||'เชื่อมต่อไม่ได้'))}finally{$('bSave').disabled=false}}
+  PID=r.data.id;base=r.data.updated_at;saved=hs(snap);keep();toast(big?'บันทึกแล้ว แต่แบบอ้างอิงใหญ่เกิน 4 MB จึงเก็บไว้เฉพาะเครื่องนี้':'บันทึกแล้ว')}
+ catch(x){if(!expired(x))toast('บันทึกไม่สำเร็จ: '+(x.message||'เชื่อมต่อไม่ได้'))}finally{$('bSave').disabled=false}}
 $('bSave').onclick=()=>need(save);
 
 const SH=[['none','ส่วนตัว'],['view','ทีมดูได้'],['edit','ทีมแก้ได้']];
-async function openP(id){if(!leave())return;const{data:d,error}=await sb.from('build_projects').select('data,updated_at,owner,share').eq('id',id).maybeSingle();if(error||!d){toast(error?error.message:'เปิดงานนี้ไม่ได้ เจ้าของอาจยังไม่ได้แชร์หรือลบไปแล้ว');return}
- PID=id;base=d.updated_at;load(d.data);saved=body();keep();modal('');if(d.owner!==ME.id&&d.share!=='edit')toast('เปิดแบบดูอย่างเดียว ถ้ากดบันทึกจะเป็นสำเนาของคุณ')}
+async function openP(id){if(!leave())return;try{const{data:d,error}=await sb.from('build_projects').select('data,updated_at,owner,share').eq('id',id).maybeSingle();if(error||!d){toast(error?error.message:'เปิดงานนี้ไม่ได้ เจ้าของอาจยังไม่ได้แชร์หรือลบไปแล้ว');return}
+ load(d.data);PID=id;base=d.updated_at;saved=mark();keep();modal('');if(d.owner!==ME.id&&d.share!=='edit')toast('เปิดแบบดูอย่างเดียว ถ้ากดบันทึกจะเป็นสำเนาของคุณ')}catch(x){toast(x.message)}}
 // ลิงก์ ?p=รหัสงาน: เปิดงานที่ทีมแชร์ให้หลังเข้าสู่ระบบ
 let LINK=new URLSearchParams(location.search).get('p');function openLink(){const id=LINK;if(!id)return;LINK=null;history.replaceState(null,'',location.pathname);if(/^[0-9a-f-]{36}$/i.test(id)&&id!==PID)openP(id)}
 async function share(){if(!PID||dirty()){await save();if(!PID||dirty())return}
@@ -258,11 +274,12 @@ async function share(){if(!PID||dirty()){await save();if(!PID||dirty())return}
  let cur=p.share;$('modB').querySelectorAll('[name=shr]').forEach(r=>r.onchange=async()=>{const v=r.value,{data:d,error}=await sb.from('build_projects').update({share:v}).eq('id',id).select('updated_at').single();if(error){toast(error.message);$('modB').querySelectorAll('[name=shr]').forEach(q=>q.checked=q.value===cur);return}cur=v;if(PID===id){base=d.updated_at;keep()}$('shL').hidden=v==='none';toast('เปลี่ยนการแชร์แล้ว')})}
 $('bShare').onclick=()=>need(share);
 async function list(){modal('<h2>โปรเจกต์</h2><p class="note">กำลังโหลด…</p>');
- const{data,error}=await sb.from('build_projects').select('id,name,owner,owner_name,share,updated_at').order('updated_at',{ascending:false}).limit(200);
- if(error){modal(`<h2>โปรเจกต์</h2><p class="err">${esc(error.message)}</p>${close}`);return}
+ const{data,error}=await sb.from('build_projects').select('id,name,owner,owner_name,share,updated_at').order('updated_at',{ascending:false}).limit(500);const dr=(await drafts(ME.id)).filter(x=>!x.mine&&!x.live&&x.d);
+ if(error&&expired(error))return;if(error){modal(`<h2>โปรเจกต์</h2><p class="err">${esc(error.message)}</p>${close}`);return}
  const row=p=>`<div class="pi" data-id="${esc(p.id)}"><div><b>${esc(p.name)}</b><small>${esc(p.owner_name||'')} · ${new Date(p.updated_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}${p.owner===ME.id?'':p.share==='edit'?' · แก้ได้':' · ดูอย่างเดียว'}</small></div><div class="row">${p.owner===ME.id?`<select data-a="share" aria-label="การแชร์" style="width:auto">${SH.map(([v,n])=>`<option value="${v}"${v===p.share?' selected':''}>${n}</option>`).join('')}</select><button data-a="del" class="dang">ลบ</button>`:''}<button data-a="open" class="pri">เปิด</button></div></div>`,mine=data.filter(p=>p.owner===ME.id),team=data.filter(p=>p.owner!==ME.id);
- modal(`<h2>โปรเจกต์ของฉัน</h2>${mine.map(row).join('')||'<p>ยังไม่มีโปรเจกต์ กด "บันทึก" เพื่อเก็บงานแรก</p>'}${team.length?`<h2 style="margin-top:16px">ทีมแชร์ให้</h2>${team.map(row).join('')}`:''}<div class="row" style="margin-top:12px">${close}${ME.mgr?'<button id="bUsers">สิทธิ์ผู้ใช้</button>':''}</div>`);
- if($('bUsers'))$('bUsers').onclick=users;
+ modal(`${dr.length?`<h2>งานค้างในเครื่องนี้ที่ยังไม่บันทึก</h2>${dr.map((x,i)=>`<div class="pi"><div><b>${esc(x.S.name)}</b><small>แก้ล่าสุด ${new Date(x.t).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</small></div><div class="row"><button data-dr="${i}" class="pri">กู้คืน</button></div></div>`).join('')}`:''}${data.length>9?'<label>ค้นหาชื่องานหรือเจ้าของ<input id="lq"></label>':''}<h2>โปรเจกต์ของฉัน</h2>${mine.map(row).join('')||'<p>ยังไม่มีโปรเจกต์ กด "บันทึก" เพื่อเก็บงานแรก</p>'}${team.length?`<h2 style="margin-top:16px">ทีมแชร์ให้</h2>${team.map(row).join('')}`:''}<div class="row" style="margin-top:12px">${close}${ME.mgr?'<button id="bUsers">สิทธิ์ผู้ใช้</button>':''}</div>${data.length>=500?'<p class="note">แสดง 500 งานล่าสุด</p>':''}`);
+ if($('bUsers'))$('bUsers').onclick=users;if($('lq'))$('lq').oninput=e=>{const v=e.target.value.trim().toLowerCase();$('modB').querySelectorAll('.pi[data-id]').forEach(x=>{const p=data.find(q=>q.id===x.dataset.id);x.hidden=!!v&&!(p.name+' '+p.owner_name).toLowerCase().includes(v)})};
+ $('modB').querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{if(!leave())return;const x=dr[b.dataset.dr];try{load(x.S);PID=x.PID;base=x.base;saved=x.saved||'';localStorage.removeItem(x.k);keep();modal('')}catch(e){toast(e.message)}});
  $('modB').querySelectorAll('[data-a]').forEach(el=>{const id=el.closest('.pi').dataset.id,p=data.find(q=>q.id===id);
   if(el.dataset.a==='open')el.onclick=()=>openP(id);
   if(el.dataset.a==='del')el.onclick=async()=>{if(!confirm(`ลบ "${p.name}" ถาวร กู้คืนไม่ได้ ยืนยันไหม`))return;const{error}=await sb.from('build_projects').delete().eq('id',id);if(error){toast(error.message);return}if(PID===id){PID=null;base=null;saved='';keep()}list()};
@@ -303,12 +320,22 @@ function pdfUI(){const S=BE.get(),I=S.info=S.info||{},o=S.pdf=Object.assign(BPDF
  $('pP').onclick=run($('pP'),async()=>{const L=await BPDF.preview(o);if(!$('pG'))return;$('pG').innerHTML='';L.forEach(p=>{const f=document.createElement('figure'),c=document.createElement('figcaption');c.textContent=p.name+' · '+(p.ttl||'');f.append(p.cv,c);$('pG').append(f)});$('ie').textContent=L.length?`ตัวอย่าง ${L.length} แผ่น ถ้าถูกต้องกดดาวน์โหลดได้เลย`:'เลือกอย่างน้อย 1 แผ่น'});
  $('pD').onclick=run($('pD'),async()=>{const b=await BIO.toPdf(o),z=o.area==='all'?'':'_'+(BPDF.scope(o).zone||'zone').replace(/[\\/:*?"<>|]+/g,'-');dl(fn()+z+'.pdf',b);$('ie').textContent='ดาวน์โหลดแล้ว'})}
 $('bPdf').onclick=pdfUI;
-addEventListener('build-new',()=>{PID=null;base=null});
+function cliUI(){const S=BE.get(),I=S.info=S.info||{},o=S.cli=Object.assign({view:'iso',off:[]},S.cli||{}),inp=(k,n,p='')=>`<label>${n}<input data-i="${k}" value="${esc(I[k]||'')}" placeholder="${esc(p)}"></label>`,ta=(k,n,p)=>`<label>${n}<textarea data-i="${k}" rows="4" placeholder="${esc(p)}">${esc(I[k]||'')}</textarea></label>`;
+ modal(`<h2>รายงานเสนอลูกค้า A4 · ${esc(S.name)}</h2><div class="fg">${inp('client','ลูกค้า')}${inp('site','สถานที่')}${inp('by','ผู้จัดทำ')}${inp('rev','ฉบับที่','0')}<label>มุมภาพ 3 มิติ<select id="cV"><option value="iso">จากมุมขวาหน้า</option><option value="iso2">จากมุมซ้ายหน้า</option><option value="cur">มุมที่กำลังดูอยู่</option></select></label></div>
+ <div class="fg">${ta('sum','ประโยคสรุปโครงการ','ไม่กรอก ระบบสรุปจากโมเดลให้')}${ta('ask','สิ่งที่ให้ลูกค้ายืนยัน (บรรทัดละข้อ)',BCR.asks().join('\n'))}${ta('inc','งานที่รวม (บรรทัดละข้อ)',BCR.included().join('\n'))}${ta('exc','งานที่ไม่รวม (บรรทัดละข้อ)','เช่น ค่าขออนุญาต')}${ta('plan','ขั้นตอน | จำนวนวัน (บรรทัดละขั้น)','สำรวจหน้างาน | 3')}${ta('price','ราคา: รายการ | จำนวนเงิน','ราคารวมก่อน VAT | 100,000 บาท')}</div><p class="note">ตัวอักษรจางในช่องงานที่รวมและสิ่งที่ให้ยืนยัน คือข้อความที่ระบบใช้ให้ถ้าไม่กรอก ส่วนราคาและระยะเวลาระบบไม่แต่งตัวเลขเอง</p>
+ <h3 style="margin-top:10px">หน้าที่ต้องการ</h3><div class="fg">${BCR.PARTS.map(([k,n])=>`<label class="ck"><input type="checkbox" data-s="${k}"${o.off.includes(k)?'':' checked'}> ${esc(n)}</label>`).join('')}</div>
+ <div class="row"><button id="cP">ดูตัวอย่าง</button><button class="pri" id="cD">ดาวน์โหลด PDF</button>${close}</div><p class="err" id="ie" role="status"></p><div class="pg" id="pG"></div>`);
+ $('cV').value=o.view;const M=$('modB'),clr=()=>{$('pG').innerHTML='';$('ie').textContent=''};$('cV').onchange=e=>{o.view=e.target.value;keep();clr()};M.querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{o.off=[...M.querySelectorAll('[data-s]:not(:checked)')].map(x=>x.dataset.s);keep();clr()});M.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{I[c.dataset.i]=c.value.trim();keep();clr()});
+ const run=f=>async()=>{const B=[$('cP'),$('cD')];B.forEach(x=>x.disabled=true);$('ie').textContent='กำลังสร้างรายงาน…';try{await new Promise(r=>setTimeout(r,40));await f();const m=BCR.missing();if(m.length&&$('ie'))$('ie').textContent+=' · ยังไม่ได้กรอก: '+m.join(', ')}catch(x){$('ie').textContent='สร้างไม่สำเร็จ: '+x.message}B.forEach(x=>x.disabled=false)};
+ $('cP').onclick=run(async()=>{const L=await BCR.preview(o);if(!$('pG'))return;$('pG').innerHTML='';L.forEach(p=>{const f=document.createElement('figure'),c=document.createElement('figcaption');c.textContent=p.name+' · '+p.ttl;f.append(p.cv,c);$('pG').append(f)});$('ie').textContent=`ตัวอย่าง ${L.length} หน้า`});
+ $('cD').onclick=run(async()=>{const b=await BCR.toPdf(o);dl(fn()+'_รายงานลูกค้า.pdf',b);$('ie').textContent='ดาวน์โหลดแล้ว'})}
+$('bCli').onclick=cliUI;
+addEventListener('build-keep',keep);addEventListener('build-new',()=>{PID=null;base=null});
 $('bSim').onclick=()=>{const A=BE.analyse(),I=A.kw*1000/(Math.sqrt(3)*400*.85),st=(h,n)=>!n?'–':h>=n?'<span class="ok">พอ</span>':`<span class="lo">ขาด ${fmt(n-h)}</span>`;
  modal(`<h2>ประเมินระบบเบื้องต้น</h2><div class="scroll"><table><tbody><tr><td>โหลดไฟฟ้าติดตั้งรวม</td><td class="n"><b>${fmt(A.kw,1)} kW</b></td><td>≈ ${fmt(I)} A ที่ 3 เฟส 400 V, pf 0.85 (ยังไม่คิด demand factor)</td></tr><tr><td>ความเย็นติดตั้งรวม</td><td class="n"><b>${fmt(A.btu)} BTU/h</b></td><td>≈ ${fmt(A.btu/12000,1)} ตัน</td></tr><tr><td>หน่วยสุขภัณฑ์</td><td class="n"><b>${fmt(A.fu)} FU</b></td><td>ใช้เลือกขนาดท่อเบื้องต้น</td></tr></tbody></table></div>
  <h3 style="margin:16px 0 6px">รายห้อง</h3><div class="scroll"><table><thead><tr><th>ห้อง</th><th>ตร.ม.</th><th>ต้องการ BTU/h</th><th>ติดตั้ง</th><th>ผล</th><th>ลม CFM</th><th>ผล</th></tr></thead><tbody>${A.rr.map(x=>`<tr><td>${esc(x.r.name||x.rs.name)}</td><td class="n">${fmt(x.a,1)}</td><td class="n">${x.need?fmt(x.need):'–'}</td><td class="n">${fmt(x.have)}</td><td>${st(x.have,x.need)}</td><td class="n">${x.cfmNeed?fmt(x.cfmHave)+' / '+fmt(x.cfmNeed):'–'}</td><td>${st(x.cfmHave,x.cfmNeed)}</td></tr>`).join('')||'<tr><td colspan="7">ยังไม่มีห้อง</td></tr>'}</tbody></table></div>
  <p class="note">ความเย็นคิดจาก BTU ต่อ ตร.ม. ตามประเภทห้อง ไม่รวมความร้อนเครื่องจักร ความสูงฝ้า และแดด ลมคลีนรูมคิดจาก ISO 7 = 60 ACH, ISO 8 = 20 ACH ห้องเย็น ห้อง DG และห้องสูงต้องคำนวณแยกโดยวิศวกร</p><div class="row"><button id="prt">พิมพ์ / PDF</button>${close}</div>`);$('prt').onclick=()=>print()};
-function load(d){const r=d.refData;delete d.refData;BE.set(d);if(d.ref){if(r)putRef(d.ref,BIO.unpack(r));else BIO.idb(o=>o.get(d.ref.id)).then(x=>x?BE.setRef(d.ref,BIO.unpack(x)):toast('ไม่พบไฟล์แบบอ้างอิงในเครื่องนี้ นำเข้าใหม่ได้')).catch(()=>{})}}
+function load(d){const q=BCOMP.migrate(d),r=d.refData;delete d.refData;BE.set(d);if(q.msg)setTimeout(()=>toast(q.msg),300);if(d.ref){if(r)putRef(d.ref,BIO.unpack(r));else BIO.idb(o=>o.get(d.ref.id)).then(x=>x?BE.setRef(d.ref,BIO.unpack(x)):toast('ไม่พบไฟล์แบบอ้างอิงในเครื่องนี้ นำเข้าใหม่ได้')).catch(()=>{})}}
 function putRef(m,data){m.id=m.id||BIO.uid();BE.setRef(m,data);BIO.idb(o=>o.put(BIO.pack(data),m.id)).catch(()=>toast('เก็บแบบอ้างอิงในเครื่องไม่ได้ ปิดหน้าแล้วต้องนำเข้าใหม่'))}
 // ===== แบบอ้างอิง =====
 let refKey='';
@@ -332,7 +359,7 @@ function fitSite(m,d){const S=BE.get();if(S.items.length)return;const c=v=>Math.
 async function importFile(file,page){const ex=(file.name.split('.').pop()||'').toLowerCase(),st=t=>{if($('ie'))$('ie').textContent=t};
  if(file.size>120e6){st('ไฟล์ใหญ่เกิน 120 MB');return}
  try{st('กำลังอ่านไฟล์…');const buf=await file.arrayBuffer();let r;
-  if(ex==='json'){const d=JSON.parse(new TextDecoder().decode(buf));if(!Array.isArray(d.items)||!d.site)throw new Error('ไฟล์นี้ไม่ใช่ไฟล์งานของ Build');if(!leave())return;PID=null;base=null;load(d);saved='';keep();modal('');return}
+  if(ex==='json'){const d=JSON.parse(new TextDecoder().decode(buf));if(!Array.isArray(d.items)||!d.site)throw new Error('ไฟล์นี้ไม่ใช่ไฟล์งานของ Build');if(!leave())return;load(d);PID=null;base=null;saved='';keep();modal('');return}
   if(ex==='pdf')r=await BIO.readPdf(buf,page);else if(ex==='dwg'||ex==='dxf')r=await BIO.readCad(buf,file.name,st);else if(ex==='skp')r=await BIO.readSkp(buf);else throw new Error('รองรับ .pdf .dwg .dxf .skp และ .json');
   if(r.pages>1&&!page){modal(`<h2>เลือกหน้า</h2><form id="pf"><label>PDF นี้มี ${r.pages} หน้า ต้องการหน้าที่<input id="pn" type="number" min="1" max="${r.pages}" value="1"></label><p class="err" id="ie"></p><button class="pri">นำเข้า</button></form>`,1);$('pf').onsubmit=e=>{e.preventDefault();importFile(file,+$('pn').value||1)};return}
   const blank=!BE.get().items.length;if(!blank&&confirm('เริ่มโปรเจกต์ใหม่จากไฟล์นี้ไหม (กดยกเลิก = วางเป็นแบบอ้างอิงในโปรเจกต์ปัจจุบัน)')){if(!leave())return;PID=null;base=null;BE.template('blank');BE.get().name=file.name.replace(/\.[^.]+$/,'');saved=''}
@@ -348,8 +375,7 @@ $('bMore').onclick=()=>{modal(`<h2>นำเข้าไฟล์</h2><div id="d
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&ME){if($('mod').hidden||!$('ie'))$('bMore').click();importFile(f)}});
 addEventListener('beforeunload',e=>{keep();if(dirty())e.preventDefault()});
 
-let old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(old&&old.S&&Array.isArray(old.S.items)){const o=old;load(o.S);PID=o.PID;base=o.base;saved=o.saved||''}else{BE.template('house');saved=body()}
+BE.template('house');saved=mark();
 sync();
 try{sb=supabase.createClient(SB_URL,SB_KEY);sb.auth.onAuthStateChange((ev,ss)=>setTimeout(()=>setUser(ss?ss.user:null).catch(()=>gate(true,'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง')),0))}catch(e){sb=null;gate(true,'เชื่อมต่อฐานข้อมูลไม่ได้ ลองรีเฟรชหน้า')}
 window.BUILD_OK=1;

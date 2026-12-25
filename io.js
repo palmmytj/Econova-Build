@@ -2,7 +2,7 @@
 (function () {
   const LIB = window.BLIB, BE = window.BE, r2 = v => Math.round(v * 100) / 100, IN = 39.37007874;
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-  const V = '?v=12';
+  const V = '?v=13';
   const script = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวอ่านไฟล์ไม่ได้ ตรวจอินเทอร์เน็ต')); document.head.appendChild(s); });
 
   // ================= นำเข้า =================
@@ -131,6 +131,8 @@
   const relev = (d, k) => { const s = LIB.items[k] || {}; return d === 'S' ? s.cat === 'str' && !s.ceil : d === 'A' ? !s.ceil && !s.hi && !small(s) && !['mh', 'gtrap', 'fd', 'roofs', 'purlin', 'ibeam', 'beam', 'foot', 'smoke', 'heatd', 'mcp', 'bell', 'spr', 'bidet', 'dpg'].includes(k) : d === 'F' ? s.cat === 'fire' || ['exit', 'exexit', 'exit2', 'exitlow', 'emdl', 'flamed', 'emlight', 'al_dmg203', 'eyewash', 'gasdet', 'exbell'].includes(k) : d === 'E' ? ['ele', 'ex'].includes(s.cat) || (s.load || 0) >= .5 : d === 'SN' ? s.fu || s.sn || /^(fd|mh|gtrap|meter|pump|tank|wwt|heater|boost|filt|ro|hwt|sump)$/.test(k) : ['hvac', 'clean'].includes(s.cat) || s.cat === 'util' || k === 'exac' || k === 'exfanx'; };
   // ตัดเส้นให้อยู่ในกรอบโซน
   const clip = (a, b, c) => { if (!c) return [0, 1]; let t0 = 0, t1 = 1; const d = [b[0] - a[0], b[1] - a[1]]; for (const [p, q] of [[-d[0], a[0] - c[0]], [d[0], c[2] - a[0]], [-d[1], a[1] - c[1]], [d[1], c[3] - a[1]]]) { if (Math.abs(p) < 1e-9) { if (q < 0) return null; continue; } const r = q / p; if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r); } return t0 < t1 ? [t0, t1] : null; };
+  // ป้ายอุปกรณ์และประตูต้องไม่ทับกัน: ชื่อห้องอยู่กับที่ ป้ายอื่นขยับหาที่ว่างใกล้สุดพร้อมเส้นโยง
+  function unlap(P) { const bb = (t, x = t.x, y = t.y) => { const w = mm(t.s, t.h) + .6, h = t.h * 1.5, a = t.a === 1 ? x - w / 2 : t.a === 2 ? x - w : x; return t.rot ? [x - h, y - w / 2, x + .4, y + w / 2] : [a, y - .5, a + w, y + h]; }, hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], T = P.filter(p => p.t === 'text' && p.x < PW - 80 && p.y > 16), mv = t => t.a === 1 && t.h <= 2.6 && !(t.l === 'A-TEXT' && t.h > 2.4) && t.l !== 'A-DIM' && t.l !== 'G-GRID' && String(t.s).length > 3 && !/ตร\.ม\./.test(t.s), done = T.filter(t => !mv(t)).map(t => bb(t)); for (const t of T.filter(mv).sort((a, b) => !!b.rot - !!a.rot)) { let b = bb(t); if (done.some(d => hit(b, d))) { const x0 = t.x, y0 = t.y; t.rot = 0; let ok = 0; for (let r = 3; r < 34 && !ok; r += 2.5) for (let k = 0; k < 16; k++) { const x = x0 + r * 1.3 * Math.cos(k * Math.PI / 8 + .2), y = y0 + r * Math.sin(k * Math.PI / 8 + .2), c = bb(t, x, y); if (c[2] > PW - 82 || c[0] < 12 || c[1] < 24 || done.some(d => hit(c, d))) continue; t.x = x; t.y = y; b = c; ok = 1; if (r > 5) P.push({ t: 'line', l: 'A-DIM', p: [[x0, y0], [Math.min(Math.max(x0, c[0]), c[2]), y0 < y ? c[1] : c[3]]] }); break; } } done.push(b); } }
   function plan(dc = 'A', o2 = {}) { const vis = o2.vis || (() => true), crop = o2.crop, cb = crop && [crop[0] - .6, crop[1] - .6, crop[2] + .6, crop[3] + .6];
     const S = BE.get(), P = [], it = S.items.filter(i => i.st !== 'demo' && vis(i) && (i.type !== 'mep' || (dc === 'all' || sysD(i.sys) === dc)) && (i.type !== 'eq' || dc === 'all' || relev(dc, i.k))); let [ax, ay, bx, by] = crop || [0, 0, S.site.L, S.site.W];
     const ext = (x, y) => { ax = Math.min(ax, x); bx = Math.max(bx, x); ay = Math.min(ay, y); by = Math.max(by, y); };
@@ -183,7 +185,7 @@
     let y = PH - 16; const tx = (s, h = 2.1, dx = 0) => { P.push({ t: 'text', l: 'A-TEXT', s, x: f.x + 2 + dx, y, h, a: 0 }); y -= h * 1.75; }; tx('สัญลักษณ์', 3);
     const room = Math.max(4, Math.floor((y - f.y - 28) / 3.7)); legend.slice(0, room).forEach(([kk, n], j) => tx(`${j + 1}. ${fitT(LIB.items[kk].name, y > PH - 38 ? 25 : 40)} × ${n}`)); if (legend.length > room) tx(`และอีก ${legend.length - room} รายการ ดูตาราง BOQ`);
     y = Math.min(y - 1, f.y + 21); tx('หมายเหตุ', 3); ['1. ขนาดเป็นมิลลิเมตร ระดับเป็นเมตร', '2. ต้องวัดหน้างานยืนยันก่อนสั่งผลิตหรือติดตั้ง', '3. แนวท่อต้องตรวจจุดชนกับโครงสร้างจริง'].forEach(s => tx(s));
-    return { P, N, ox, oy, name: (DISC[dc] || [0, 'A-01'])[1] };
+    unlap(P); return { P, N, ox, oy, name: (DISC[dc] || [0, 'A-01'])[1] };
   }
 
   // ================= ส่งออก PDF =================
@@ -198,9 +200,9 @@
       else if (o.t === 'img') x.drawImage(o.im, o.x * s, Y(o.y + o.h), o.w * s, o.h * s); }
     return c;
   }
-  function pdfBytes(pages) { // หน้า A3 แนวนอน ภาพ JPEG เต็มหน้า
+  function pdfBytes(pages, size = [PW, PH]) { // ภาพ JPEG เต็มหน้า ค่าเริ่มต้น A3 แนวนอน
     const E = new TextEncoder(), out = [], off = []; let n = 0; const w = d => { const b = typeof d === 'string' ? E.encode(d) : d; out.push(b); n += b.length; }, obj = (i, f) => { off[i] = n; w(i + ' 0 obj\n'); f(); w('\nendobj\n'); };
-    w('%PDF-1.4\n%\u00e2\u00e3\n'); const pt = v => (v * 72 / 25.4).toFixed(2), W = pt(PW), H = pt(PH), k = pages.length;
+    w('%PDF-1.4\n%\u00e2\u00e3\n'); const pt = v => (v * 72 / 25.4).toFixed(2), W = pt(size[0]), H = pt(size[1]), k = pages.length;
     obj(1, () => w('<</Type/Catalog/Pages 2 0 R>>')); obj(2, () => w(`<</Type/Pages/Count ${k}/Kids[${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`));
     pages.forEach((p, i) => { const a = 3 + i * 3, c = `q ${W} 0 0 ${H} 0 0 cm /I Do Q`; obj(a, () => w(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I ${a + 2} 0 R>>>>/Contents ${a + 1} 0 R>>`)); obj(a + 1, () => w(`<</Length ${c.length}>>stream\n${c}\nendstream`)); obj(a + 2, () => { w(`<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.d.length}>>stream\n`); w(p.d); w('\nendstream'); }); });
     const x = n, t = 3 + k * 3; w(`xref\n0 ${t}\n0000000000 65535 f \n`); for (let i = 1; i < t; i++) w(String(off[i]).padStart(10, '0') + ' 00000 n \n'); w(`trailer<</Size ${t}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`); return new Blob(out, { type: 'application/pdf' });
