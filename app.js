@@ -32,10 +32,11 @@
   const lit = m => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vWp;varying vec3 vWn;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;vWn=normalize(mat3(modelMatrix)*normal);');
     sh.fragmentShader = 'varying vec3 vWp;varying vec3 vWn;uniform sampler2D lxT;uniform vec4 lxB;uniform float lxG;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', '#include <envmap_fragment>\nif(lxG>0.){vec2 q=(vec2(vWp.x+vWn.x*.22,-vWp.z-vWn.z*.22)-lxB.xy)/lxB.zw;float L=texture2D(lxT,clamp(q,0.,1.)).r*1.2;float k=vWn.y>.5?1.:vWn.y<-.5?.45:.72+.12*vWn.x;outgoingLight+=diffuseColor.rgb*vec3(1.,.97,.9)*L*k*lxG;}'); }; return m; };
-  const mat = (c, a = 1) => { const k = c + '_' + a; return mats[k] || (mats[k] = lit(new THREE.MeshLambertMaterial({ color: c, transparent: a < 1, opacity: a, depthWrite: a >= .99 }))); };
+  const RL = window.BREAL.init({ R, scene, U, hemi, sun, mats, size: () => size() });
+  const mat = (c, a = 1, srf) => { if (RL.on) return RL.mat(c, a, srf); const k = c + '_' + a; return mats[k] || (mats[k] = lit(new THREE.MeshLambertMaterial({ color: c, transparent: a < 1, opacity: a, depthWrite: a >= .99 }))); };
   // สถานะงาน: ของเดิม = เทา, รื้อถอน = แดงโปร่ง
-  const stMat = (it, c, a = 1) => it.st === 'exist' ? mat(0x9aa39f, Math.min(a, .75)) : it.st === 'demo' ? mat(0xdc2626, .35) : mat(c, a);
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff4c9 }), fx = { U, scene, glow: null, after: null };
+  const stMat = (it, c, a = 1, srf) => it.st === 'exist' ? RL.on && srf !== undefined ? mat(new THREE.Color(c).lerp(GREY, .35).getHex(), a, srf) : mat(0x9aa39f, Math.min(a, .75)) : it.st === 'demo' ? mat(0xdc2626, .35) : mat(c, a, srf);
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff4c9 }), fx = { U, scene, glow: null, after: null, RL };
   const selMat = lit(new THREE.MeshLambertMaterial({ color: 0xff2d7a, emissive: 0x550022 }));
 
   function boxMesh(x0, y0, z0, x1, y1, z1, m) {
@@ -51,8 +52,8 @@
     labels.length = 0;
     const { L, W } = S.site;
     // site floor + grid
-    const fl = boxMesh(-1, -1, -.06, L + 1, W + 1, -.01, mat(0xcfd8d4)); fl.userData.ground = 1; world.add(fl);
-    const grid = new THREE.GridHelper(Math.max(L, W) + 2, Math.round((Math.max(L, W) + 2) / 1), 0x9fb0a8, 0xbfcac5);
+    const fl = boxMesh(-1, -1, -.06, L + 1, W + 1, -.01, RL.on && S.kind === 'house' ? mat(0x5b7340, 1, 'grass') : mat(RL.on ? 0xc9cac5 : 0xcfd8d4, 1, 'slab')); fl.userData.ground = 1; world.add(fl);
+    const grid = new THREE.GridHelper(Math.max(L, W) + 2, Math.round((Math.max(L, W) + 2) / 1), 0x9fb0a8, 0xbfcac5); if (RL.on) { grid.material.transparent = true; grid.material.opacity = .3; grid.material.color.set(0x7d8a84); grid.renderOrder = -4; grid.material.depthWrite = false; }
     grid.position.set((Math.max(L, W) + 2) / 2 - 1, 0, -(Math.max(L, W) + 2) / 2 + 1); world.add(grid);
     const vis = zoneVis(); zClip = hidZ.size ? vis : null; if (sel) { const q = S.items.find(i => i.id === sel); if (q && !vis(q)) { sel = null; setTimeout(props, 0); } }
     for (const it of S.items) {
@@ -61,7 +62,7 @@
       if (it.type === 'eq' && it.id === sel && !cutWalls) { const sp = LIB.items[it.k], z = it.z ?? sp.z; if (Math.abs(z) > .02) labels.push([`สูงจากพื้น ${r2(z).toFixed(2)} ม.`, P3(it.x, it.y, z / 2), 'sel']); }
       world.add(g);
     }
-    zClip = null; fx.after && fx.after();
+    zClip = null; RL.after(world, S.site, S.kind === 'house'); fx.after && fx.after();
     drawDraft();
     onChange();
   }
@@ -78,7 +79,14 @@
   // ---------- อุปกรณ์: หันหลังเข้าผนัง, กรอบและเส้นบอกระดับของชิ้นที่เลือก ----------
   const ghost = new THREE.MeshLambertMaterial({ color: 0xdfe5e2, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false }), ghostL = new THREE.LineBasicMaterial({ color: 0x8b9893, transparent: true, opacity: .35 }); ghost.userData.keep = ghostL.userData.keep = 1;
   const GREY = new THREE.Color(0x9aa39f), edgeMat = new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: .4 }), pinkMat = new THREE.LineBasicMaterial({ color: 0xff2d7a, depthTest: false, transparent: true }); edgeMat.userData.keep = pinkMat.userData.keep = 1; const noteMat = new THREE.LineBasicMaterial({ color: 0xb45309 }); noteMat.userData.keep = 1;
-  function backFlip(it, w, d) { if (it.fr || !BMD.BACK.has(it.k)) return 0; const a = (it.rot || 0) * Math.PI / 180, bx = Math.sin(a), by = Math.cos(a), gap = s => { let m = 9; for (const q of S.items) { if (q.type !== 'wall') continue; const ex = q.x2 - q.x1, ey = q.y2 - q.y1, den = s * (bx * ey - by * ex); if (Math.abs(den) < 1e-6) continue; const rx = q.x1 - it.x, ry = q.y1 - it.y, t = (rx * ey - ry * ex) / den, u = s * (rx * by - ry * bx) / den; if (t > -.3 && u > -.02 && u < 1.02) m = Math.min(m, t < 0 ? .15 - t : t); } return m; }; const b = gap(1), f = gap(-1); return f < b - .05 && f < d / 2 + .6 ? 180 : 0; }
+  // แขวน/ยึดผนัง: หันได้ทั้ง 4 ทิศและเลื่อนให้แนบผนังเมื่อวาง · แอร์ที่หมุนเองแล้วแต่หน้าชนผนังจะกลับด้านให้ด้วย
+  const HANG = new Set('ac9 ac12 ac24 acwall exac tv heater mdb db outlet switch emlight exit exdb exsw exout fhc rgrille urinal'.split(' ')), AIR = new Set('ac9 ac12 ac24 acwall exac acstand acceil ac1way crac'.split(' '));
+  function gap4(it, a) { const bx = Math.sin(a), by = Math.cos(a), hw = S.items.filter(q => q.type === 'wall'), E = hw.length ? hw : S.items.filter(q => q.type === 'room').flatMap(r => { const P = G.pts(r); return P.map((p, i) => { const n = P[(i + 1) % P.length]; return { x1: p[0], y1: p[1], x2: n[0], y2: n[1], t: 0 }; }); });
+    return [[bx, by], [by, -bx], [-bx, -by], [-by, bx]].map(([ux, uy]) => { let m = 9, w = null; for (const q of E) { const ex = q.x2 - q.x1, ey = q.y2 - q.y1, den = ux * ey - uy * ex; if (Math.abs(den) < 1e-6) continue; const rx = q.x1 - it.x, ry = q.y1 - it.y, t = (rx * ey - ry * ex) / den, u = (rx * uy - ry * ux) / den; if (t > -.3 && u > -.02 && u < 1.02) { const v = t < 0 ? .15 - t : t; if (v < m) { m = v; w = q; } } } return { m, w, u: [ux, uy] }; }); } // หลัง, ข้าง 90°, หน้า, ข้าง 270°
+  function backFlip(it, w, d) { const air = AIR.has(it.k); if (it.fr && !air || !air && !BMD.BACK.has(it.k)) return 0; const g = gap4(it, (it.rot || 0) * Math.PI / 180), [b, r, f, l] = g.map(q => q.m);
+    if (f < b - .05 && f < d / 2 + (it.fr ? .35 : .6)) return 180; if (it.fr || b < d / 2 + .6 || !(HANG.has(it.k) || air || it.k === 'cdu')) return 0; const s = Math.min(l, r); return s < w / 2 + .45 ? r <= l ? 90 : 270 : 0; }
+  // เลื่อนของที่แขวนผนังให้หลังแนบผิวผนัง (เฉพาะตอนวางหรือปล่อยเมาส์)
+  function toWall(it) { if (!HANG.has(it.k) || it.fr) return; const s = LIB.items[it.k], w = it.w ?? s.w, d = it.d ?? s.d, b = gap4(it, ((it.rot || 0) + backFlip(it, w, d)) * Math.PI / 180)[0]; if (!b.w || b.m > Math.max(w / 2, d / 2) + .6) return; const L = Math.hypot(b.w.x2 - b.w.x1, b.w.y2 - b.w.y1) || 1, nx = -(b.w.y2 - b.w.y1) / L, ny = (b.w.x2 - b.w.x1) / L, k = (it.x - b.w.x1) * nx + (it.y - b.w.y1) * ny, want = (b.w.t || .1) / 2 + d / 2 + .005, sg = k * 1 >= 0 ? 1 : -1; it.x = r2(it.x + nx * (want * sg - k)); it.y = r2(it.y + ny * (want * sg - k)); }
   const seg3 = (P, m = pinkMat) => { const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(P), m); l.renderOrder = 9; l.raycast = () => {}; return l; };
   function selMark(g, w, d, h, z, rot) { const bg = new THREE.BoxGeometry(w + .04, h + .04, d + .04), eg = new THREE.EdgesGeometry(bg); bg.dispose(); const b = new THREE.LineSegments(eg, pinkMat); b.position.y = h / 2; b.rotation.y = -rot * Math.PI / 180; b.renderOrder = 9; b.raycast = () => {}; g.add(b);
     if (!cutWalls && Math.abs(z) > .02) { g.add(seg3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -z, 0), new THREE.Vector3(-.12, -z, 0), new THREE.Vector3(.12, -z, 0), new THREE.Vector3(0, -z, -.12), new THREE.Vector3(0, -z, .12)])); } }
@@ -86,7 +94,7 @@
   function wallLen(w) { return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }
   // ---------- ผิวพื้น ----------
   const fMats = {};
-  function floorMat(it, rs) { const k = it.floor; if (k === 'col') { const c = parseInt((it.fcol || '#b9b8b3').slice(1), 16); return { m: mat(c), c }; } const f = k && k !== 'room' && LIB.floors[k], t = f && BMD.floorTex(k); if (!t) return { m: mat(rs.c), c: rs.c }; if (!fMats[k]) { const x = new THREE.CanvasTexture(t.cv); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(1 / t.w, 1 / t.h); x.anisotropy = 8; fMats[k] = lit(new THREE.MeshLambertMaterial({ map: x, color: 0xc8c8c8 })); } return { m: fMats[k], c: f.c }; }
+  function floorMat(it, rs) { const k = it.floor; if (k === 'col') { const c = parseInt((it.fcol || '#b9b8b3').slice(1), 16); return { m: mat(c), c }; } const f = k && k !== 'room' && LIB.floors[k], t = f && BMD.floorTex(k); if (!t) return { m: RL.on ? RL.roomFloor(it.cls, rs.c) : mat(rs.c), c: rs.c }; const fk = RL.on ? 'R' + k : k; if (!fMats[fk]) { const x = new THREE.CanvasTexture(t.cv); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(1 / t.w, 1 / t.h); x.anisotropy = 8; fMats[fk] = RL.on ? RL.floorMap(x, k) : lit(new THREE.MeshLambertMaterial({ map: x, color: 0xc8c8c8 })); } return { m: fMats[fk], c: f.c }; }
   // ---------- เส้นบอกระยะ 3 มิติ ----------
   const dimMat = new THREE.LineBasicMaterial({ color: 0x0f766e, depthTest: false, transparent: true }); dimMat.userData.keep = 1;
   // ระยะของช่องเปิด: จากขอบซ้าย/ช่องข้างเคียง ความกว้าง และถึงขอบขวา
@@ -101,17 +109,19 @@
     if (it.type === 'dim') A(P3(it.x1, it.y1, it.z ?? .05), P3(it.x2, it.y2, it.z ?? .05), it.text ? `${it.text} ${r2(Math.hypot(it.x2 - it.x1, it.y2 - it.y1)).toFixed(2)}` : '');
     if (seg.length) { const l = seg3(seg, dimMat); l.traverse(n => { n.userData.dims = 1; }); world.add(l); }
   }
+  // ผนังนอก: ทิศที่หันออกนอกอาคาร
+  function wallSide(w, len) { const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2; let nx = -(w.y2 - w.y1) / len, ny = (w.x2 - w.x1) / len; const rs = S.items.filter(i => i.type === 'room' && !i.out), at = s => rs.some(r => G.in(r, mx + nx * s, my + ny * s)), a = at(.4), b = at(-.4); let x = 0; if (rs.length) { x = a !== b; if (a) { nx = -nx; ny = -ny; } } else { x = 1; const W = S.items.filter(i => i.type === 'wall'), cx = W.reduce((t, i) => t + i.x1 + i.x2, 0) / W.length / 2, cy = W.reduce((t, i) => t + i.y1 + i.y2, 0) / W.length / 2, k = (mx - cx) * nx + (my - cy) * ny; if (Math.abs(k) < .5) x = 0; if (k < 0) { nx = -nx; ny = -ny; } } return { x, p: P3(mx, my), n: P3(nx, ny) }; }
   let zClip = null; // ตัดผนังยาวให้เหลือช่วงในโซนที่เปิด (เฉพาะการแสดงผล ไม่กระทบไฟล์ส่งออก)
   function buildItem(it) {
     const g = new THREE.Group();
     if (it.type === 'wall') {
       const spec = LIB.walls[it.mat] || LIB.walls.brick, len = wallLen(it); if (len < .01) return null;
-      const H = cutWalls ? Math.min(1.2, it.h) : it.h, t = it.t || spec.t, m = stMat(it, spec.c, xray ? .24 : spec.a || (cutWalls ? 1 : .92));
+      const H = cutWalls ? Math.min(1.2, it.h) : it.h, t = it.t || spec.t, srf = RL.on ? RL.wallSrf(it.mat) : '', m = RL.on ? stMat(it, spec.c, spec.a || 1, srf) : stMat(it, spec.c, xray ? .24 : spec.a || (cutWalls ? 1 : .92)), gm = RL.on && xray && !cutWalls && it.st !== 'demo' ? mat(spec.c, .1) : null; if (RL.on && gm) g.userData.wall = wallSide(it, len);
       const ang = Math.atan2(it.y2 - it.y1, it.x2 - it.x1);
       let lo = 0, hi = len; if (zClip) { const r = zClip.range(it); lo = r[0]; hi = r[1]; }
       const seg = (a, b, z0, z1) => { a = Math.max(a, lo); b = Math.min(b, hi); if (b - a < .005 || z1 - z0 < .005) return; const me = new THREE.Mesh(new THREE.BoxGeometry(b - a, z1 - z0, t), m);
         const mid = (a + b) / 2; me.position.copy(P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, (z0 + z1) / 2)); me.rotation.y = ang; g.add(me);
-        const e = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x55615c })); e.position.copy(me.position); e.rotation.copy(me.rotation); g.add(e); };
+        const e = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x55615c })); e.position.copy(me.position); e.rotation.copy(me.rotation); if (RL.on) { e.visible = false; if (gm) { e.userData.we = 1; me.userData.wm = m; me.userData.wg = gm; } } g.add(e); };
       let cur = 0;
       for (const o of wallOpenings(it)) {
         if (o.pos < lo || o.pos > hi) continue;
@@ -119,14 +129,14 @@
         seg(cur, a, 0, H); if (sill > 0) seg(a, b, 0, Math.min(sill, H)); if (top < H) seg(a, b, top, H);
         // leaf / glass
         if (!cutWalls || sill < 1.2) { const mid = (a + b) / 2, oh = Math.min(top, it.h) - sill, B = BMD.build(`#|${o.kind}|${o.swing || (o.kind === 'window' ? 'บานเลื่อน' : 'สวิง')}|${o.fire ? 1 : 0}`, r2(b - a), t, r2(oh)), lf = new THREE.Group(), os = o.st || it.st;
-          B.sets.forEach(q => { const me = new THREE.Mesh(q.geo, os === 'demo' ? mat(0xdc2626, .35) : mat(os === 'exist' ? new THREE.Color(q.c).lerp(GREY, .22).getHex() : q.c, q.a)); lf.add(me); }); if (B.edge && os !== 'demo') lf.add(new THREE.LineSegments(B.edge, edgeMat));
+          B.sets.forEach(q => { const me = new THREE.Mesh(q.geo, os === 'demo' ? mat(0xdc2626, .35) : mat(os === 'exist' ? new THREE.Color(q.c).lerp(GREY, .22).getHex() : q.c, q.a)); lf.add(me); }); if (B.edge && os !== 'demo' && !RL.on) lf.add(new THREE.LineSegments(B.edge, edgeMat));
           if (isS(o.id)) { const bg = new THREE.BoxGeometry(b - a + .04, oh + .04, t + .12), bx = new THREE.LineSegments(new THREE.EdgesGeometry(bg), pinkMat); bg.dispose(); bx.position.y = oh / 2; bx.renderOrder = 9; bx.raycast = () => {}; lf.add(bx); }
           lf.userData.faces = B.faces; lf.userData.st = os; lf.position.copy(P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, sill)); lf.rotation.y = ang; lf.traverse(n => { n.userData.oid = o.id; }); g.add(lf);
           if (showLabels && o.label) labels.push([o.label, P3(it.x1 + Math.cos(ang) * mid, it.y1 + Math.sin(ang) * mid, Math.min(top, H) + .2), 'eq']); }
         cur = b;
       }
       seg(cur, len, 0, H); // มุมเอียง: อุดรอยต่อผนังให้เต็ม
-      if (it.jt && lo < .01 && !xray) { const j = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, H, 14), m); j.position.copy(P3(it.x1, it.y1, H / 2)); g.add(j); }
+      if (it.jt && lo < .01 && (!xray || RL.on)) { const j = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, H, 14), m); j.position.copy(P3(it.x1, it.y1, H / 2)); if (gm) { j.userData.wm = m; j.userData.wg = gm; } g.add(j); }
       return g;
     }
     if (it.type === 'ink') { g.add(inkMesh(it.pts, isS(it.id) ? it.w * 1.6 : it.w, isS(it.id) ? inkMat('#ff2d7a') : inkMat(it.c || '#dc2626'))); return g; }
@@ -144,7 +154,7 @@
       const w = it.w ?? sp.w, d = it.d ?? sp.d, h = it.h ?? sp.h, z = it.z ?? sp.z, B = BMD.build(it.k, w, d, h), inner = new THREE.Group();
       const lampOn = fx.glow && !it.off, col = c => it.st === 'exist' ? new THREE.Color(c).lerp(GREY, .22).getHex() : c;
       B.sets.forEach(q => inner.add(new THREE.Mesh(q.geo, it.st === 'demo' ? mat(0xdc2626, .35) : q.g && lampOn ? glowMat : mat(col(q.g && it.off ? 0x9aa3a8 : q.c), q.a))));
-      if (B.edge && it.st !== 'demo') inner.add(new THREE.LineSegments(B.edge, edgeMat));
+      if (B.edge && it.st !== 'demo' && !RL.on) inner.add(new THREE.LineSegments(B.edge, edgeMat));
       inner.userData.faces = B.faces; const flip = backFlip(it, w, d); if (isS(it.id)) selMark(g, w, d, h, z, (it.rot || 0) + flip);
       inner.rotation.y = -((it.rot || 0) + flip) * Math.PI / 180;
       g.add(inner); g.position.copy(P3(it.x, it.y, cutWalls && z > 1.5 ? .05 : z));
@@ -185,6 +195,7 @@
 
   // ---------- draft preview ----------
   function drawDraft() {
+    RL.dirty();
     while (helpers.children.length) helpers.remove(helpers.children[0]);
     const pts = [...draft]; if (hover && draft.length && (tool === 'wall' || tool === 'mep' || tool === 'room' || tool === 'cal' || tool === 'meas' && draft.length < 2)) pts.push(hover);
     const rp = tool === 'room' && hover && roomDraft();
@@ -297,7 +308,7 @@
       const it = { id: nid('o'), type: 'open', kind: isW ? 'window' : 'door', wall: nw.w.id, pos: r2(pos), w, h, sill: isW ? (+($('opS') || {}).value || .9) : 0, fire: !!($('opF') || {}).checked, swing: swKey[tool] };
       S.items.push(it); sel = it.id; rebuild(); props(); return;
     }
-    if (tool === 'eq') { const sp = LIB.items[eqKey]; if (!sp) return; commit(); const it = { id: nid('e'), type: 'eq', k: eqKey, x: p[0], y: p[1], z: newZ(), rot: prevRot }; S.items.push(it); used(eqKey); sel = it.id; rebuild(); props(); }
+    if (tool === 'eq') { const sp = LIB.items[eqKey]; if (!sp) return; commit(); const it = { id: nid('e'), type: 'eq', k: eqKey, x: p[0], y: p[1], z: newZ(), rot: prevRot }; toWall(it); S.items.push(it); used(eqKey); sel = it.id; rebuild(); props(); }
   }
 
   // ---------- ปากกา (Apple Pencil / stylus) ----------
@@ -369,7 +380,7 @@
     if (tool !== 'sel' && tool !== 'box') { hover = toolPt(e); drawDraft(); }
     else if (e.pointerType === 'mouse' && !e.buttons) cv.style.cursor = tool === 'box' ? 'crosshair' : hitRot(e) ? 'grab' : hitHandle(e) ? 'move' : '';
   });
-  const endDrag = () => { const D = dragging; dragging = null; ctl.enabled = true; if (D.moved) { down = null; if (D.h) refit(D.it, D.P0); rebuild(); props(); } else if (D.h || D.rot) down = null; };
+  const endDrag = () => { const D = dragging; dragging = null; ctl.enabled = true; if (D.moved) { down = null; if (D.h) refit(D.it, D.P0); else if (!D.rot && D.Z && D.Z.length === 1 && D.Z[0][0].type === 'eq') toWall(D.Z[0][0]); rebuild(); props(); } else if (D.h || D.rot) down = null; };
   cv.addEventListener('pointerup', e => {
     if (ink) { if (e.pointerId === ink.id) { inkUp(true); down = null; penUp(e); } return; } const pen = e.pointerType === 'pen', pd = penDrag; penUp(e);
     if (mq) { if (mqEnd(true)) { down = null; return; } if (tool === 'box') { down = null; return; } }
@@ -506,7 +517,7 @@
     const t = ctl.target.clone(); ctl.dispose(); ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * .495;
     if (kind === 'top') { ctl.enableRotate = false; ctl.touches.ONE = THREE.TOUCH.PAN; ctl.touches.TWO = THREE.TOUCH.DOLLY_PAN; } ctl.target.copy(kind === 'eye' ? P3(L / 2, W / 2, 1.4) : c); ctl.update(); size();
   }
-  function size() { const w = host.clientWidth, h = host.clientHeight; R.setSize(w, h, false); persp.aspect = w / h; persp.updateProjectionMatrix();
+  function size() { RL.dirty(); const w = host.clientWidth, h = host.clientHeight; R.setSize(w, h, false); persp.aspect = w / h; persp.updateProjectionMatrix();
     if (cam === ortho) { const hh = (ortho.top - ortho.bottom) / 2; ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.updateProjectionMatrix(); } }
   new ResizeObserver(size).observe(host);
 
@@ -525,7 +536,7 @@
       d.style.transform = `translate(${X}px,${Y}px) translate(-50%,-100%)`;
     }
   }
-  (function loop() { ctl.update(); R.render(scene, cam); drawLabels(); requestAnimationFrame(loop); })();
+  (function loop() { ctl.update(); if (RL.on) RL.frame(cam); else R.render(scene, cam); drawLabels(); requestAnimationFrame(loop); })();
 
   // ---------- analysis: BOQ + simple simulation ----------
   function inRoom(r, x, y) { return G.in(r, x, y); }
@@ -608,11 +619,12 @@
   const refGroup = new THREE.Group(); scene.add(refGroup);
   // REF.data: {tex, w, h} | {segs(Float32Array m, y up), sl, layers} | {prims:[{pos, idx, color, alpha}]}
   function drawRef() {
+    RL.dirty();
     while (refGroup.children.length) { const o = refGroup.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }
     const m = S.ref; if (!m || !REF || m.vis === false) return;
     const k = m.scale || 1, op = m.op ?? .7;
     if (REF.img) {
-      const w = REF.w * k, h = REF.h * k, t = new THREE.TextureLoader().load(REF.img); t.anisotropy = 8;
+      const w = REF.w * k, h = REF.h * k, t = new THREE.TextureLoader().load(REF.img, RL.dirty); t.anisotropy = 8;
       const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: op, depthWrite: false })); me.rotation.x = -Math.PI / 2; me.position.set(w / 2, .025, -h / 2); refGroup.add(me);
     }
     if (REF.segs && !REF.img) {
@@ -651,23 +663,24 @@
     calibrate(f) { calCb = f; fit('top'); setTool('cal'); },
     add(list) { commit(); for (const o of list) { const idm = nid(o.type[0]); if (o.tmp) list.forEach(q => { if (q.wall === o.tmp) q.wall = idm; }); o.id = idm; delete o.tmp; S.items.push(o); } rebuild(); props(); },
     // ภาพสำหรับแผ่นแบบ: ซ่อนชิ้นที่เลือก กริด และพื้นไซต์ แล้วจัดเฟรมตามของที่แสดงจริง · คืนภาพ + ป้าย (0–1) + ขนาดจริงเมื่อเป็นภาพฉาก
-    shot(kind, w, h, o = {}) { const gl = fx.pause ? fx.pause() : null, keep = { sel, m: [...multi], hz: [...hidZ], lab: showLabels, cut: cutWalls, x: xray }, pr = R.getPixelRatio(), lay = [helpers.visible, refGroup.visible], bg = scene.background; sel = null; multi.clear(); showLabels = o.labels !== false; cutWalls = !!o.cut; if (o.xray !== undefined) xray = o.xray; if (o.hide) { hidZ.clear(); o.hide.forEach(z => hidZ.add(z)); } rebuild(); helpers.visible = false; if (S.items.length) refGroup.visible = false; scene.background = new THREE.Color(0xffffff);
+    shot(kind, w, h, o = {}) { const gl = fx.pause ? fx.pause() : null, rl = RL.on, wr = !!o.real && !o.hl; if (rl !== wr) RL.set(wr); const keep = { sel, m: [...multi], hz: [...hidZ], lab: showLabels, cut: cutWalls, x: xray }, pr = R.getPixelRatio(), lay = [helpers.visible, refGroup.visible], bg = scene.background; sel = null; multi.clear(); showLabels = o.labels !== false; cutWalls = !!o.cut; if (o.xray !== undefined) xray = o.xray; if (o.hide) { hidZ.clear(); o.hide.forEach(z => hidZ.add(z)); } rebuild(); helpers.visible = false; if (S.items.length) refGroup.visible = false; scene.background = o.sky ? RL.bg() : new THREE.Color(0xffffff);
       if (o.hl) { const on = new Set(o.hl); world.traverse(n => { if (!n.material || on.has(n.userData.oid) || on.has(n.userData.id) && !n.userData.oid) return; if (n.isMesh) n.material = ghost; else if (n.isLine) n.material = ghostL; });
         world.traverse(n => { if (n.isMesh && n.material !== ghost && n.material && !Array.isArray(n.material) && (on.has(n.userData.oid) || on.has(n.userData.id) && !n.userData.oid)) { n.material = n.material.clone(); n.material.transparent = true; n.renderOrder = 5; } }); }
       if (o.drop) world.children.slice().forEach(g => { let y = null; g.traverse(n => { if (!y && n.userData.id) y = n.userData.id; }); if (y && o.drop.has(y)) world.remove(g); });
-      const bx = new THREE.Box3(); world.children.forEach(c => { if (c.userData.dims || c.userData.ground || c.isGridHelper || c.type === 'GridHelper') c.visible = false; else bx.expandByObject(c); }); if (bx.isEmpty()) bx.set(P3(0, S.site.W, 0), P3(S.site.L, 0, S.site.H)); scene.updateMatrixWorld(true);
+      const bx = new THREE.Box3(); world.children.forEach(c => { if (c.userData.dims || c.userData.ground || c.isGridHelper || c.type === 'GridHelper') c.visible = wr && !!c.userData.ground; else bx.expandByObject(c); }); if (bx.isEmpty()) bx.set(P3(0, S.site.W, 0), P3(S.site.L, 0, S.site.H)); scene.updateMatrixWorld(true);
       if (o.focus) { const f = o.focus; bx.set(P3(f[0], f[4], f[2]), P3(f[3], f[1], f[5])); }
       const c = bx.getCenter(new THREE.Vector3()), z = bx.getSize(new THREE.Vector3()), P = [...Array(8)].map((_, i) => new THREE.Vector3(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z)), far = z.length() * 4 + 50; let v, ext = null;
       if (kind === 'cur' && cam === persp) { v = persp.clone(); v.aspect = w / h; } else if (kind === 'front' || kind === 'side' || kind === 'top') { const u = kind === 'side' ? z.z : z.x, t = kind === 'top' ? z.z : z.y, k = o.mpp || Math.max(u / w, t / h) * 1.02, hw = w * k / 2, hh = h * k / 2; v = new THREE.OrthographicCamera(-hw, hw, hh, -hh, .1, far); v.position.copy(c); if (kind === 'front') v.position.z += far / 2; else if (kind === 'side') v.position.x += far / 2; else { v.position.y += far / 2; v.up.set(0, 0, -1); } v.lookAt(c); ext = { a0: kind === 'side' ? -bx.max.z : bx.min.x, mpp: k, w: u, h: t, z0: bx.min.y, z1: bx.max.y }; }
       else { v = new THREE.PerspectiveCamera(30, w / h, .1, far * 6); const dir = new THREE.Vector3(...(o.dir || { iso2: [-.7, .6, .75], iso: o.focus ? [.3, 1, .62] : [.62, .58, .78] }[kind] || [.62, .58, .78])).normalize(), t = Math.tan(15 * Math.PI / 180); v.position.copy(c).add(dir); v.lookAt(c); v.updateMatrixWorld(); const rt = new THREE.Vector3().setFromMatrixColumn(v.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(v.matrixWorld, 1); let D = 0; const fitD = q => { let D = 0; for (const p of P) { const d = p.clone().sub(q), f = d.dot(dir); D = Math.max(D, f + Math.abs(d.dot(up)) / t, f + Math.abs(d.dot(rt)) / (t * w / h)); } return D; };
         const q = c.clone(); D = fitD(q); for (let n = 0; n < 6; n++) { let a = [9, -9], b = [9, -9]; for (const p of P) { const d = p.clone().sub(q), f = D - d.dot(dir), x = d.dot(rt) / f, y = d.dot(up) / f; a = [Math.min(a[0], x), Math.max(a[1], x)]; b = [Math.min(b[0], y), Math.max(b[1], y)]; } q.addScaledVector(rt, (a[0] + a[1]) / 2 * D).addScaledVector(up, (b[0] + b[1]) / 2 * D); D = fitD(q); } v.position.copy(q).addScaledVector(dir, D * 1.04); v.lookAt(q); }
-      v.updateMatrixWorld(true); v.updateProjectionMatrix(); R.setPixelRatio(1); R.setSize(w, h, false); R.render(scene, v); const pr2 = (o.pts || []).map(q => { const p = P3(...q).project(v); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }), url = cv.toDataURL('image/jpeg', .92), lb = labels.map(l => { const p = l[1].clone().project(v); return { s: l[0], k: l[2], x: (p.x + 1) / 2, y: (p.y + 1) / 2 }; }).filter(l => l.x > 0 && l.x < 1 && l.y > 0 && l.y < 1);
-      sel = keep.sel; keep.m.forEach(q => multi.add(q)); showLabels = keep.lab; cutWalls = keep.cut; xray = keep.x; hidZ.clear(); keep.hz.forEach(q => hidZ.add(q)); scene.background = bg; [helpers.visible, refGroup.visible] = lay; R.setPixelRatio(pr); size(); rebuild(); gl && gl(); R.render(scene, cam); return { url, labels: lb, ext, pts: pr2 }; },
+      v.updateMatrixWorld(true); v.updateProjectionMatrix(); R.setPixelRatio(1); R.setSize(w, h, false); if (wr) RL.hq(v, w, h, o.n || 24); else R.render(scene, v); const pr2 = (o.pts || []).map(q => { const p = P3(...q).project(v); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; }), url = cv.toDataURL('image/jpeg', .92), lb = labels.map(l => { const p = l[1].clone().project(v); return { s: l[0], k: l[2], x: (p.x + 1) / 2, y: (p.y + 1) / 2 }; }).filter(l => l.x > 0 && l.x < 1 && l.y > 0 && l.y < 1);
+      sel = keep.sel; keep.m.forEach(q => multi.add(q)); showLabels = keep.lab; cutWalls = keep.cut; xray = keep.x; hidZ.clear(); keep.hz.forEach(q => hidZ.add(q)); scene.background = bg; if (rl !== wr) RL.set(rl); scene.background = bg; [helpers.visible, refGroup.visible] = lay; R.setPixelRatio(pr); size(); rebuild(); gl && gl(); R.render(scene, cam); return { url, labels: lb, ext, pts: pr2 }; },
     visFn(hide) { const k = [...hidZ]; if (hide) { hidZ.clear(); hide.forEach(z => hidZ.add(z)); } const f = zoneVis(); hidZ.clear(); k.forEach(z => hidZ.add(z)); return f; },
     pickAt: (x, y) => pick({ clientX: x, clientY: y }), camera: () => cam, rotHandle: () => rotH(), isTop: () => cam === ortho, get: () => S, set(d) { S = Object.assign(blank(), d || {}); S.site = Object.assign(blank().site, S.site || {}); sel = null; multi.clear(); hidZ.clear(); undo = []; redo = []; seq = S.items.length + 1; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
     template(k) { S = blank(); hidZ.clear(); seq = 1; const s = T[k](); S = s; sel = null; multi.clear(); undo = []; redo = []; REF = null; drawRef(); rebuild(); props(); fit('iso'); },
     setTool, fit, undo: doUndo, redo: doRedo, rebuild, props, boqRows, analyse, fmt, esc,
     zones: () => hidZ, setZones(ids) { hidZ.clear(); ids.forEach(i => hidZ.add(i)); rebuild(); },
+    setReal(v) { RL.set(v); rebuild(); }, isReal: () => RL.on, toWall,
     setCut(v) { cutWalls = v; rebuild(); }, setXray(v) { xray = v; rebuild(); }, setLabels(v) { showLabels = v; rebuild(); },
     onChange(f) { onChange = f; }, snapshot: () => R.domElement.toDataURL('image/jpeg', .9),
     site(k, v) { commit(); S.site[k] = v; rebuild(); }

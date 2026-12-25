@@ -2,7 +2,7 @@
 (function () {
   const LIB = window.BLIB, BE = window.BE, r2 = v => Math.round(v * 100) / 100, IN = 39.37007874;
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-  const V = '?v=14';
+  const V = '?v=15';
   const script = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวอ่านไฟล์ไม่ได้ ตรวจอินเทอร์เน็ต')); document.head.appendChild(s); });
 
   // ================= นำเข้า =================
@@ -171,7 +171,7 @@
         else { const r = b - a, arc = []; L('A-DOOR', at(a, t), at(a, t + r)); for (let j = 0; j <= 10; j++) { const g = j / 10 * Math.PI / 2; arc.push(at(a + r * Math.sin(g), t + r * Math.cos(g))); } P.push({ t: 'line', l: 'A-DOOR', p: arc.map(z => q(...z)) }); if (o.fire) T('A-DOOR', 'FD', ...at((a + b) / 2, -t - cd), 1.8); } }); seg(cur, len); });
     // อุปกรณ์: วาดกรอบ + เลขอ้างอิงตาราง
     const legend = [], num = {}; it.filter(i => i.type === 'eq').forEach(i => { const sp = LIB.items[i.k]; if (!sp) return; const w = (i.w ?? sp.w) / 2, d = (i.d ?? sp.d) / 2, a = -(i.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [i.x + u * c - v * s, i.y + u * s + v * c], l = eqLay(i.k);
-      const phys = !sp.panel && !['ele', 'ex'].includes(sp.cat) && window.BMD.has(i.k); if (phys) { const fl = BE.backFlip(i, w * 2, d * 2) ? -1 : 1, mn = Math.max(.025, .9 / k); window.BMD.top(i.k, w * 2, d * 2, i.h ?? sp.h, mn).forEach(p => C(l, ...p.map(e => at(e[0] * fl, e[1] * fl)))); } else if (sp.shape === 'cyl') { const [x, y] = q(i.x, i.y); P.push({ t: 'circle', l, x, y, r: w * k }); } else C(l, at(-w, -d), at(w, -d), at(w, d), at(-w, d)); if (sp.ceil && !phys) { L(l, at(-w, -d), at(w, d)); L(l, at(-w, d), at(w, -d)); } if (sp.panel) { P.push({ t: 'poly', l, fill: 1, p: [at(-w, -d), at(w, -d), at(w, d)].map(e => q(...e)) }); const [X, Y] = q(i.x, i.y); P.push({ t: 'text', l, s: i.label || sp.name, x: X, y: Y + 3, h: 2.4, a: 1 }); }
+      const phys = !sp.panel && !['ele', 'ex'].includes(sp.cat) && window.BMD.has(i.k); if (phys) { const fa = BE.backFlip(i, w * 2, d * 2), fr = fa === 90 ? (a, b) => [b, -a] : fa === 180 ? (a, b) => [-a, -b] : fa === 270 ? (a, b) => [-b, a] : (a, b) => [a, b], mn = Math.max(.025, .9 / k); window.BMD.top(i.k, w * 2, d * 2, i.h ?? sp.h, mn).forEach(p => C(l, ...p.map(e => at(...fr(e[0], e[1]))))); } else if (sp.shape === 'cyl') { const [x, y] = q(i.x, i.y); P.push({ t: 'circle', l, x, y, r: w * k }); } else C(l, at(-w, -d), at(w, -d), at(w, d), at(-w, d)); if (sp.ceil && !phys) { L(l, at(-w, -d), at(w, d)); L(l, at(-w, d), at(w, -d)); } if (sp.panel) { P.push({ t: 'poly', l, fill: 1, p: [at(-w, -d), at(w, -d), at(w, d)].map(e => q(...e)) }); const [X, Y] = q(i.x, i.y); P.push({ t: 'text', l, s: i.label || sp.name, x: X, y: Y + 3, h: 2.4, a: 1 }); }
       if (!num[i.k]) { num[i.k] = legend.length + 1; legend.push([i.k, 0]); } legend[num[i.k] - 1][1] += i.qty || 1; if (sp.panel) return; const big = 2 * Math.max(w, d) * k; if (big < 2.4) { const [x, y] = q(i.x, i.y); P.push({ t: 'circle', l, x, y, r: 1.2 }); }
       if (i.label && big > 1) T(l, fitT(i.label, 24), i.x, i.y - .8 / k, 2.1); else T(l, num[i.k], i.x, i.y - .65 / k, big < 2.4 ? 1.3 : 1.6); if (dc === 'E' && sp.lm) T(l, '+' + r2(i.z ?? sp.z).toFixed(2), i.x, i.y - (Math.max(d * k, 1.2) + 2.2) / k, 1.5); });
     it.filter(i => i.type === 'ink').forEach(n => P.push({ t: 'line', l: 'G-REVS', p: n.pts.map(p => q(p[0], p[1])) }));

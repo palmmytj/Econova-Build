@@ -33,15 +33,15 @@
   const RAMP = [[0, 20, 24, 60], [50, 49, 54, 149], [100, 50, 120, 190], [200, 80, 190, 160], [300, 160, 215, 110], [500, 250, 225, 90], [750, 245, 140, 60], [1000, 215, 48, 39], [2000, 150, 0, 60]];
   const heatC = e => { for (let i = 1; i < RAMP.length; i++) if (e <= RAMP[i][0]) { const a = RAMP[i - 1], b = RAMP[i], t = (e - a[0]) / (b[0] - a[0]); return [1, 2, 3].map(k => a[k] + (b[k] - a[k]) * t); } return RAMP[RAMP.length - 1].slice(1); };
 
-  function off() { fx.U.lxG.value = 0; fx.hemi.intensity = .95; fx.sun.intensity = .5; fx.scene.background = new THREE.Color(0xe4ebe8); clearHeat(); }
+  function off() { fx.U.lxG.value = 0; if (fx.RL.on) { fx.scene.background = fx.RL.bg(); fx.RL.base(); } else { fx.hemi.intensity = .95; fx.sun.intensity = .5; fx.scene.background = new THREE.Color(0xe4ebe8); } clearHeat(); }
   function clearHeat() { if (heatMesh) { fx.scene.remove(heatMesh); heatMesh.material.map.dispose(); heatMesh.material.dispose(); heatMesh.geometry.dispose(); heatMesh = null; } }
   function bake() { G = grid(); const { E, nx, ny, w, h, pad } = G, D = new Uint8Array(nx * ny * 4); for (let i = 0; i < E.length; i++) { D[i * 4] = Math.min(1, Math.sqrt(E[i] / REF) / 1.2) * 255; D[i * 4 + 3] = 255; }
     const t = new THREE.DataTexture(D, nx, ny, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; fx.U.lxT.value.dispose(); fx.U.lxT.value = t; fx.U.lxB.value.set(-pad, -pad, w, h); clearHeat();
     if (st.heat) { const c = document.createElement('canvas'); c.width = nx; c.height = ny; const x = c.getContext('2d'), im = x.createImageData(nx, ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const [r, g, b] = heatC(E[j * nx + i]), k = ((ny - 1 - j) * nx + i) * 4; im.data[k] = r; im.data[k + 1] = g; im.data[k + 2] = b; im.data[k + 3] = 235; } x.putImageData(im, 0, 0);
       heatMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); heatMesh.rotation.x = -Math.PI / 2; heatMesh.position.copy(fx.P3(w / 2 - pad, h / 2 - pad, .04)); fx.scene.add(heatMesh); }
-    info(); }
+    fx.RL.dirty(); info(); }
   function apply() { const a = Math.max(0, Math.sin(sunAlt(st.hour))), d = Math.min(1, a * 2.2); fx.U.lxG.value = 1; fx.hemi.intensity = .1 + .12 * d; fx.sun.intensity = .16 * d; const az = (st.hour - 12) * Math.PI / 12; fx.sun.position.set(-Math.sin(az) * 60, 20 + 60 * a, 25);
-    const n = new THREE.Color(0x0a1220), dy = new THREE.Color(0xbfdcee), du = new THREE.Color(0xe8a070), low = a > 0 && a < .3 ? 1 - Math.abs(a - .12) / .18 : 0; fx.scene.background = n.lerp(dy, d).lerp(du, Math.max(0, low) * .45);
+    const n = new THREE.Color(0x0a1220), dy = new THREE.Color(0xbfdcee), du = new THREE.Color(0xe8a070), low = a > 0 && a < .3 ? 1 - Math.abs(a - .12) / .18 : 0; fx.scene.background = n.lerp(dy, d).lerp(du, Math.max(0, low) * .45); if (fx.RL.on) fx.RL.day(d, fx.sun.position.clone());
     fx.world.traverse(o => { if (o.isLineSegments && !o.userData.dim && !o.material.userData.keep) { o.userData.dim = 1; o.material.color.multiplyScalar(.25 + .75 * d); if (Array.isArray(o.material)) return; o.material.transparent = true; o.material.opacity = .25 + .75 * d; } }); }
   fx.after = () => { if (!st.on) return; apply(); clearTimeout(timer); timer = setTimeout(bake, G ? 220 : 0); };
   fx.pause = () => { if (!st.on) return null; const h = st.hour; st.on = false; fx.glow = false; off(); BE.rebuild(); return () => { st.on = true; st.hour = h; fx.glow = st.lamps; BE.rebuild(); }; };
