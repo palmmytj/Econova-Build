@@ -24,6 +24,8 @@ float ln(float x,float per,float w){float f=fwidth(x);float d=abs(fract(x/per+.5
     acou: 'vec2 c=fract(q/.05)-.5;float a=1.-smoothstep(.01,.03,fwidth(q.x));sc*=1.-.45*a*(1.-smoothstep(.14,.2,length(c)));sc*=.97+.06*vn(q*200.);',
     tile: 'float j=max(ln(q.x,.6,.0025),ln(q.y,.6,.0025));float id=h21(floor(q/.6+.5));sc*=.965+.05*id+.03*(fbm(q*3.)-.5);sc*=1.-.28*j;sr+=.4*j;',
     epoxy: 'float m=fbm(q*.4);sc*=.98+.04*m;sr+=.06*m;',
+    galv: 'float a=1.-smoothstep(.004,.02,fwidth(q.x)+fwidth(q.y));sc=mix(sc,vec3(dot(sc,vec3(.33))),.12);if(a>.01){vec2 g=q*42.,b=floor(g);float d=9.,id=0.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 c=b+vec2(float(i),float(j));float w=h21(c);float e=length(c+vec2(w,h21(c+7.3))-g);if(e<d){d=e;id=h21(c+3.1);}}sc*=1.+a*(.16*id-.08);sr+=a*(.2*id-.1);}sc*=.97+.05*fbm(q*2.);',
+    foil: 'float n=vn(q*16.)+.5*vn(q*41.);sc*=.93+.1*n;sr+=.12*(n-.7);bn+=(vec3(vn(q*19.+3.),vn(q*19.+9.),vn(q*19.+17.))-.5)*.12*(1.-smoothstep(.01,.05,fwidth(q.x)));',
     grass: 'float m=fbm(q*.8),n=vn(q*30.)*(1.-smoothstep(.01,.06,fwidth(q.x)))+.5*smoothstep(.01,.06,fwidth(q.x));sc*=.62+.5*m+.3*n;',
     leaf: 'sc*=.7+.6*vn(vWp.xy*14.+vWp.zz*9.);',
     ground: 'if(gK>.5){float m=fbm(q*.5),n=fbm(q*6.);sc=vec3(.105,.15,.058)*(.7+.45*m+.3*n);}else{float m=fbm(q*.35),n=fbm(q*5.);sc*=.9+.12*m+.06*n;}'
@@ -35,7 +37,7 @@ float ln(float x,float per,float w){float f=fwidth(x);float d=abs(fract(x/per+.5
   function init(o) {
     const { R, scene, U, hemi, sun, mats } = o, RL = { on: false, still: true, busy: false, n: 0, max: 64 }, A = { amb: { value: 1 }, exp: { value: .66 } };
     const dome = new THREE.DirectionalLight(0xe9f1ff, 0); dome.visible = false; scene.add(dome, dome.target, sun.target);
-    const C = new THREE.Vector3(), dirS = new THREE.Vector3(-.52, .74, .43).normalize(); let rad = 20, amb0 = 1, sunI = 2.1, domeI = 1.35, env = null, bgT = null, gnd = null, lastBg = null;
+    const C = new THREE.Vector3(), dirS = new THREE.Vector3(-.52, .74, .43).normalize(); let rad = 20, amb0 = 1, sunI = 2.1, domeI = 1.35, env = null, bgT = null, bgD = null, gnd = null, lastBg = null;
     for (const l of [sun, dome]) { l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = .1; l.shadow.radius = 1.6; }
     R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
 
@@ -54,7 +56,7 @@ vec3 hc=gl_FragColor.rgb*uExp;hc=clamp((hc*(2.51*hc+.03))/(hc*(2.43*hc+.59)+.14)
         if (srf === 'ground') { sh.uniforms.gC = m.userData.g; sh.uniforms.gK = m.userData.k; sh.fragmentShader = 'uniform vec3 gC;uniform float gK;\n' + sh.fragmentShader.replace('GX,GZ', 'gC.x,gC.y').replace('GR)', 'gC.z)'); } };
       m.customProgramCacheKey = () => 'rl_' + (srf || ''); m.envMapIntensity = p.envMapIntensity || 1; return m; }
     function mat(c, a = 1, srf) { const id = 'r' + c + '_' + a + '_' + (srf || ''); if (mats[id]) return mats[id]; const p = { color: c, transparent: a < 1, opacity: a, depthWrite: a >= .99, roughness: .55, metalness: 0 }, h = {}; new THREE.Color(c).getHSL(h); let s = srf;
-      if (a < .99) { p.roughness = .06; p.envMapIntensity = 1.5; } else if (srf) { const r = { plaster: .92, conc: .88, slab: .62, brick: .95, block: .97, panel: .42, sheet: .38, alu: .35, plank: .62, acou: .98, tile: .22, epoxy: .16, grass: 1, ground: .95, wood: .5 }; p.roughness = r[srf] ?? .8; if (srf === 'sheet') p.metalness = .35; if (srf === 'alu') p.metalness = .5; }
+      if (a < .99) { p.roughness = .06; p.envMapIntensity = 1.5; } else if (srf) { const r = { galv: .42, foil: .34, flexd: .5, met: .38, pnt: .5, plaster: .92, conc: .88, slab: .62, brick: .95, block: .97, panel: .42, sheet: .38, alu: .35, plank: .62, acou: .98, tile: .22, epoxy: .16, grass: 1, ground: .95, wood: .5 }; p.roughness = r[srf] ?? .8; if (srf === 'sheet') p.metalness = .35; const mt = { galv: .5, foil: .8, flexd: .75, met: .7 }[srf]; if (mt) { p.metalness = mt; p.envMapIntensity = 1.15; } if (srf === 'alu') p.metalness = .5; }
       else if (METAL.has(c)) { p.metalness = .78; p.roughness = .36; p.envMapIntensity = 1.15; } else if (WOOD.has(c)) { s = 'wood'; p.roughness = .5; } else if (CONC.has(c)) { s = 'conc'; p.roughness = .9; } else if (LEAF.has(c)) { s = 'leaf'; p.roughness = .85; } else if (h.l < .22) p.roughness = .5; else if (h.l > .82) p.roughness = .38; else if (h.s > .45) p.roughness = .34; else p.roughness = .46;
       return mats[id] = std(p, s); }
     // วัสดุของแบบอ้างอิง 3 มิติที่นำเข้า (ไม่ใช้แคช เพราะถูกทิ้งเมื่อเปลี่ยนแบบ)
@@ -68,7 +70,7 @@ vec3 hc=gl_FragColor.rgb*uExp;hc=clamp((hc*(2.51*hc+.03))/(hc*(2.43*hc+.59)+.14)
     function sky() { const s = new THREE.Scene(), g = new THREE.SphereGeometry(50, 32, 24), P = g.attributes.position, col = []; for (let i = 0; i < P.count; i++) { const y = P.getY(i) / 50, c = y > 0 ? new THREE.Color(1.02, 1.05, 1.08).lerp(new THREE.Color(.5, .68, .95), Math.pow(y, .55)) : new THREE.Color(.62, .61, .58).lerp(new THREE.Color(.36, .36, .34), Math.min(1, -y * 3)); col.push(c.r, c.g, c.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
       const w = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.8, 4.4) }); for (const [x, y, z, a, b] of [[-26, 30, 20, 13, 8], [24, 24, -22, 9, 6], [4, 34, 6, 16, 3]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(a, b), w); w.side = THREE.DoubleSide; m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); }
       const pm = new THREE.PMREMGenerator(R), t = pm.fromScene(s, .03).texture; pm.dispose(); g.dispose(); return t; }
-    function bg() { if (bgT) return bgT; const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#b9d2e4'); g.addColorStop(.55, '#dfe9ee'); g.addColorStop(1, '#eef1ef'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); return bgT = new THREE.CanvasTexture(c); }
+    function bg() { if (RL.dark) { if (bgD) return bgD; const c = document.createElement('canvas'); c.width = 8; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#2f3942'); g.addColorStop(.55, '#5b6873'); g.addColorStop(1, '#333d46'); x.fillStyle = g; x.fillRect(0, 0, 8, 256); return bgD = new THREE.CanvasTexture(c); } if (bgT) return bgT; const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#b9d2e4'); g.addColorStop(.55, '#dfe9ee'); g.addColorStop(1, '#eef1ef'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); return bgT = new THREE.CanvasTexture(c); }
 
     // ---------- แสง ----------
     function base() { amb0 = 1; sunI = 2.1; domeI = 1.35; dirS.set(-.52, .74, .43).normalize(); if (scene.background !== null) scene.background = bg(); lights(); }

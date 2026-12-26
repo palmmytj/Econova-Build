@@ -105,6 +105,9 @@ aside section{margin-bottom:18px}
 .lay i{width:12px;height:12px;border-radius:2px;flex:none}
 .dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0 16px}
 .dl button{text-align:left;min-height:58px}.dl button[aria-checked=true]{outline:2px solid var(--gd,#007a4d);outline-offset:-1px;background:#e3f5ec}
+#prB,#prF{position:absolute;z-index:5}#prB[hidden],#prF[hidden]{display:none}#prB{right:10px;top:10px;max-width:min(560px,calc(100% - 20px))}#prB .row{justify-content:flex-end}#prB button{background:rgba(255,255,255,.94);min-height:44px}#prB button.pri{background:#007a4d;color:#fff}#prB .ps{margin-top:8px;margin-left:auto;width:min(300px,100%);background:#fff;border-radius:10px;padding:8px 12px;max-height:60vh;overflow:auto}#prB .ps[hidden]{display:none}
+#prF{left:14px;bottom:12px;right:14px;color:#fff;pointer-events:none;text-shadow:0 1px 3px #000}#prF b{display:block;font-size:20px}#prF span{font-size:13px}
+body.pres header,body.pres .tools,body.pres aside,body.pres #flr,body.pres #lbs,body.pres #draftInfo,body.pres #zoneP,body.pres #lightBar{display:none!important}body.pres{overflow:hidden}body.pres main{position:fixed!important;inset:0;display:block!important;height:auto!important;max-height:none!important}body.pres .view{height:100%!important;min-height:0!important;max-height:none!important}
 .seg{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;margin:0 0 12px}.seg button{flex:1;border:0;border-radius:0;min-height:44px}.seg button+button{border-left:1px solid var(--ln)}.seg button[aria-pressed=true]{background:#04140d;color:#fff}
 .ptg{display:grid;grid-template-columns:1fr 1fr 1fr 34px;gap:4px;align-items:center}.ptg b{font-size:12px;color:var(--mut)}.ptg input{padding:4px 5px;min-width:0}.ptg button{min-height:32px;padding:0}.ptl{margin:8px 0}.ptl summary{cursor:pointer;font-weight:600}
 .dl small{display:block;color:var(--mut)}
@@ -131,6 +134,7 @@ td.n{text-align:right;white-space:nowrap}
   <img src="logo.png" alt="ECO NOVA Engineering"><h1>Build</h1>
   <input id="pName" aria-label="ชื่อโปรเจกต์">
   <div class="tg"><button id="bNew">สร้างใหม่</button><button id="bOpen">เปิด</button><button id="bSave" class="pri">บันทึก</button><button id="bShare">แชร์</button><button id="bMore">นำเข้า</button><button id="bExp">ส่งออก</button></div>
+  <div class="tg"><button id="bPres">นำเสนอ</button></div>
   <div class="tg"><button id="bAgent" aria-pressed="false">Agent ออกแบบ</button><button id="bCalc">คำนวณ</button><button id="bSim">ประเมินระบบ</button></div>
   <div class="tg"><button id="bBoq">Report วัสดุ</button><button id="bCli">รายงานลูกค้า</button><button id="bPdf">PDF ชุดแบบ</button></div>
   <span id="who">ยังไม่ได้เข้าสู่ระบบ</span><button id="bLog">เข้าสู่ระบบ</button>
@@ -167,29 +171,31 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="lib.js?v=16"></script>
-<script src="models.js?v=16"></script>
-<script src="catalog.js?v=16"></script>
-<script src="catalog2.js?v=16"></script>
-<script src="catalog3.js?v=16"></script>
-<script src="openings.js?v=16"></script>
-<script src="wireway.js?v=16"></script>
-<script src="compat.js?v=16"></script>
-<script src="real.js?v=16"></script>
-<script src="app.js?v=16"></script>
-<script src="light.js?v=16"></script>
-<script src="mep.js?v=16"></script>
-<script src="report.js?v=16"></script>
-<script src="io.js?v=16"></script>
-<script src="dae.js?v=16"></script>
-<script src="sheets.js?v=16"></script>
-<script src="air.js?v=16"></script>
-<script src="exp.js?v=16"></script>
-<script src="client.js?v=16"></script>
-<script src="calc.js?v=16"></script>
-<script src="house.js?v=16"></script>
-<script src="office.js?v=16"></script>
-<script src="agent.js?v=16"></script>
+<script src="lib.js?v=17"></script>
+<script src="models.js?v=17"></script>
+<script src="catalog.js?v=17"></script>
+<script src="catalog2.js?v=17"></script>
+<script src="catalog3.js?v=17"></script>
+<script src="openings.js?v=17"></script>
+<script src="wireway.js?v=17"></script>
+<script src="hvac.js?v=17"></script>
+<script src="compat.js?v=17"></script>
+<script src="real.js?v=17"></script>
+<script src="app.js?v=17"></script>
+<script src="light.js?v=17"></script>
+<script src="mep.js?v=17"></script>
+<script src="report.js?v=17"></script>
+<script src="io.js?v=17"></script>
+<script src="dae.js?v=17"></script>
+<script src="sheets.js?v=17"></script>
+<script src="air.js?v=17"></script>
+<script src="exp.js?v=17"></script>
+<script src="present.js?v=17"></script>
+<script src="client.js?v=17"></script>
+<script src="calc.js?v=17"></script>
+<script src="house.js?v=17"></script>
+<script src="office.js?v=17"></script>
+<script src="agent.js?v=17"></script>
 <script>
 {
 const $=i=>document.getElementById(i),BE=window.BE,esc=BE.esc,fmt=BE.fmt,toast=BE.toast;
@@ -402,6 +408,7 @@ function expUI(tab){if(tab)ex.tab=tab;try{localStorage.setItem('eb_exp',JSON.str
   $('exJ').onclick=go($('exJ'),async()=>{const d=JSON.parse(body());if(d.ref&&BE.refData())d.refData=BIO.pack(BE.refData());return[new Blob([JSON.stringify(d)],{type:'application/json'}),'.json']})}
  $('modB').querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>expUI(b.dataset.ex))}
 $('bExp').onclick=()=>expUI();
+$('bPres').onclick=()=>{if(!BE.get().items.length){toast('ยังไม่มีโมเดล วาดหรือเปิดงานก่อน');return}BPRES.set(true)};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&ME){if($('mod').hidden||!$('ie'))$('bMore').click();importFile(f)}});
 addEventListener('beforeunload',e=>{keep();if(dirty())e.preventDefault()});
 
