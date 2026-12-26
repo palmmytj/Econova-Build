@@ -22,6 +22,7 @@
       if (i.type === 'mep') { i.sys = al('systems', i.sys); need('systems', i.sys, () => ({ ...Object.values(LIB.systems)[0], name: `ไม่รู้จัก: ${i.sys}`, unk: 1 })); }
     }
     let fm = ''; if (d.fl) { const f = d.fl; if (!Array.isArray(f.h) || !Array.isArray(f.st) || f.h.length !== f.st.length || !(f.cur >= 0 && f.cur < f.h.length) || !f.h.every(num) || f.st.some((s, i) => i !== f.cur && !(s && Array.isArray(s.items)))) { (d.dropped = d.dropped || []).push(f); delete d.fl; bad++; } else f.st.forEach((s, i) => { if (i === f.cur) { f.st[i] = null; return; } const q = migrate({ v: 2, items: s.items }); s.items = q.d.items; if (q.msg) fm = q.msg; }); }
+    if (d.src && d.src.app === 'airflow' && !d.src.g) { d.src.g = 1; if (d.site && d.site.grid === .5) d.site.grid = .1; } // งานจาก Airflow: สแนปละเอียดขึ้น
     freeze(d); if (fresh && window.BM) d.elec.sig = window.BM.stale(d);
     const m = []; if (unk.size) m.push(`มี ${n} ชิ้นที่โปรแกรมรุ่นนี้ไม่รู้จัก แสดงเป็นกล่องเทาไว้ก่อน ข้อมูลยังอยู่ครบ`); if (bad) m.push(`ข้ามข้อมูลเสีย ${bad} รายการ`); if (fm && !m.length) m.push(fm); return { d, msg: m.join(' · '), dup };
   }

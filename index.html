@@ -104,7 +104,9 @@ aside section{margin-bottom:18px}
 .lay label.ck{min-height:32px;font-size:13px}
 .lay i{width:12px;height:12px;border-radius:2px;flex:none}
 .dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0 16px}
-.dl button{text-align:left;min-height:58px}
+.dl button{text-align:left;min-height:58px}.dl button[aria-checked=true]{outline:2px solid var(--gd,#007a4d);outline-offset:-1px;background:#e3f5ec}
+.seg{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;margin:0 0 12px}.seg button{flex:1;border:0;border-radius:0;min-height:44px}.seg button+button{border-left:1px solid var(--ln)}.seg button[aria-pressed=true]{background:#04140d;color:#fff}
+.ptg{display:grid;grid-template-columns:1fr 1fr 1fr 34px;gap:4px;align-items:center}.ptg b{font-size:12px;color:var(--mut)}.ptg input{padding:4px 5px;min-width:0}.ptg button{min-height:32px;padding:0}.ptl{margin:8px 0}.ptl summary{cursor:pointer;font-weight:600}
 .dl small{display:block;color:var(--mut)}
 #drop{border:2px dashed var(--ln);border-radius:12px;padding:16px;margin:8px 0}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -128,7 +130,7 @@ td.n{text-align:right;white-space:nowrap}
 <header>
   <img src="logo.png" alt="ECO NOVA Engineering"><h1>Build</h1>
   <input id="pName" aria-label="ชื่อโปรเจกต์">
-  <div class="tg"><button id="bNew">สร้างใหม่</button><button id="bOpen">เปิด</button><button id="bSave" class="pri">บันทึก</button><button id="bShare">แชร์</button><button id="bMore">นำเข้า / ดาวน์โหลด</button></div>
+  <div class="tg"><button id="bNew">สร้างใหม่</button><button id="bOpen">เปิด</button><button id="bSave" class="pri">บันทึก</button><button id="bShare">แชร์</button><button id="bMore">นำเข้า</button><button id="bExp">ส่งออก</button></div>
   <div class="tg"><button id="bAgent" aria-pressed="false">Agent ออกแบบ</button><button id="bCalc">คำนวณ</button><button id="bSim">ประเมินระบบ</button></div>
   <div class="tg"><button id="bBoq">Report วัสดุ</button><button id="bCli">รายงานลูกค้า</button><button id="bPdf">PDF ชุดแบบ</button></div>
   <span id="who">ยังไม่ได้เข้าสู่ระบบ</span><button id="bLog">เข้าสู่ระบบ</button>
@@ -181,6 +183,8 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="io.js?v=16"></script>
 <script src="dae.js?v=16"></script>
 <script src="sheets.js?v=16"></script>
+<script src="air.js?v=16"></script>
+<script src="exp.js?v=16"></script>
 <script src="client.js?v=16"></script>
 <script src="calc.js?v=16"></script>
 <script src="house.js?v=16"></script>
@@ -365,22 +369,39 @@ function refPanel(){const m=BE.get().ref,d=BE.refData(),k=m?m.id+!!d:'';$('refBo
  $('rW').onclick=()=>{const r=BIO.walls();if(!r.list.length){toast('ไม่พบเส้นคู่ที่เป็นผนัง ลองเลือกเลเยอร์หรือเทียบระยะก่อน');return}const n=r.list.filter(i=>i.type==='wall').length,o=r.list.length-n;if(!confirm(`พบผนัง ${n} ช่วง และช่องเปิด ${o} จุด${r.total>n?` (จากทั้งหมด ${r.total} เลือกเส้นยาวสุด)`:''} ${r.auto?' ใช้เฉพาะเลเยอร์ '+r.auto:''} เพิ่มเข้าโมเดลไหม`))return;BE.add(r.list);toast('เพิ่มผนังแล้ว ตรวจและแก้ได้เลย กดย้อนเพื่อยกเลิก')};
  $('rD').onclick=()=>{const id=m.id;BE.setRef(null);BIO.idb(o=>o.delete(id)).catch(()=>{})}}
 function fitSite(m,d){const S=BE.get();if(S.items.length)return;const c=v=>Math.min(1000,Math.max(1,Math.ceil(v*(m.scale||1)*2)/2));S.site.L=c(d.w);S.site.W=c(d.h);if(d.tall)S.site.H=Math.max(1,Math.round(d.tall*10)/10);BE.rebuild();BE.fit('iso')}
-async function importFile(file,page){const ex=(file.name.split('.').pop()||'').toLowerCase(),st=t=>{if($('ie'))$('ie').textContent=t};
+// ไฟล์ .dae จาก Airflow เป็นผิวล้วน แก้ทีละชิ้นไม่ได้ → ชวนเปิดงานที่ส่งมาแบบแก้ได้
+async function airDae(file){let L=[];try{const q=await sb.from('build_projects').select('id,name,updated_at').eq('data->src->>app','airflow').order('updated_at',{ascending:false}).limit(5);L=q.data||[]}catch(e){}
+ modal(`<h2>ไฟล์นี้มาจาก Airflow</h2><p>ไฟล์ .dae เป็นรูปทรงอย่างเดียว ใช้ดูและวางทาบได้ แต่แก้ท่อหรือหัวจ่ายทีละชิ้นไม่ได้</p>${L.length?`<h3>เปิดงานที่ส่งมาจาก Airflow แบบแก้ได้</h3>${L.map(p=>`<div class="pi"><div><b>${esc(p.name)}</b><small>${new Date(p.updated_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</small></div><button class="pri" data-op="${esc(p.id)}">เปิด</button></div>`).join('')}`:''}<p class="note">ถ้าต้องการข้อมูลล่าสุด ใน Airflow กด "ส่งออกไฟล์" แล้วเลือกแท็บ "ส่งไป Build"</p><div class="row"><button id="adR">วางเป็นแบบอ้างอิง</button>${close}</div><p class="err" id="ie" role="status"></p>`);
+ $('modB').querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>openP(b.dataset.op));$('adR').onclick=()=>importFile(file,0,1)}
+async function importFile(file,page,asRef){const ex=(file.name.split('.').pop()||'').toLowerCase(),st=t=>{if($('ie'))$('ie').textContent=t};
  if(file.size>120e6){st('ไฟล์ใหญ่เกิน 120 MB');return}
  try{st('กำลังอ่านไฟล์…');const buf=await file.arrayBuffer();let r;
   if(ex==='json'){const d=JSON.parse(new TextDecoder().decode(buf));if(!Array.isArray(d.items)||!d.site)throw new Error('ไฟล์นี้ไม่ใช่ไฟล์งานของ Build');if(!leave())return;load(d);PID=null;base=null;saved='';keep();modal('');return}
-  if(ex==='pdf')r=await BIO.readPdf(buf,page);else if(ex==='dwg'||ex==='dxf')r=await BIO.readCad(buf,file.name,st);else if(ex==='skp')r=await BIO.readSkp(buf);else if(ex==='dae'){await new Promise(q=>setTimeout(q,30));r=BDAE.readDae(buf)}else throw new Error('รองรับ .pdf .dwg .dxf .skp .dae และ .json');
+  if(ex==='pdf')r=await BIO.readPdf(buf,page);else if(ex==='dwg'||ex==='dxf')r=await BIO.readCad(buf,file.name,st);else if(ex==='skp')r=await BIO.readSkp(buf);else if(ex==='dae'){if(!asRef&&/Econova Airflow/.test(new TextDecoder().decode(buf.slice(0,1500))))return airDae(file);await new Promise(q=>setTimeout(q,30));r=BDAE.readDae(buf)}else throw new Error('รองรับ .pdf .dwg .dxf .skp .dae และ .json');
   if(r.pages>1&&!page){modal(`<h2>เลือกหน้า</h2><form id="pf"><label>PDF นี้มี ${r.pages} หน้า ต้องการหน้าที่<input id="pn" type="number" min="1" max="${r.pages}" value="1"></label><p class="err" id="ie"></p><button class="pri">นำเข้า</button></form>`,1);$('pf').onsubmit=e=>{e.preventDefault();importFile(file,+$('pn').value||1)};return}
   const blank=!BE.get().items.length;if(!blank&&confirm('เริ่มโปรเจกต์ใหม่จากไฟล์นี้ไหม (กดยกเลิก = วางเป็นแบบอ้างอิงในโปรเจกต์ปัจจุบัน)')){if(!leave())return;PID=null;base=null;BE.template('blank');BE.get().name=file.name.replace(/\.[^.]+$/,'');saved=''}
   BE.get().site.grid=Math.min(BE.get().site.grid,.1);const m={name:file.name+(r.pages>1?` หน้า ${r.page}`:''),kind:r.kind,scale:r.scale,x:0,y:0,op:r.kind==='skp'?1:.7};fitSite(m,r.data);putRef(m,r.data);modal('');BE.fit(r.kind==='skp'?'iso':'top');
   toast(r.kind==='pdf'?'นำเข้าแล้ว ตั้งมาตราส่วนหรือกด "เทียบระยะจริง" ก่อนสร้างผนัง':'นำเข้าแล้ว ปรับได้ที่แผง "แบบอ้างอิง"')}
  catch(x){st('อ่านไฟล์ไม่สำเร็จ: '+(x&&x.message||x))}}
 $('bMore').onclick=()=>{modal(`<h2>นำเข้าไฟล์</h2><div id="drop"><label>เลือกไฟล์ .pdf .dwg .dxf .skp .dae หรือไฟล์งาน .json<input type="file" id="iJ" accept=".pdf,.dwg,.dxf,.skp,.dae,.json"></label><p class="note">ไฟล์ถูกอ่านในเครื่องของคุณ แล้ววางเป็นแบบอ้างอิงให้สร้างผนังหรือเขียนทับต่อได้</p></div><p class="err" id="ie" role="status"></p>
- <h2>ดาวน์โหลด</h2><div class="dl">${[['pdf','PDF ชุดแบบ A3','แปลนแยกระบบ ภาพ 3 มิติ SLD ตารางโหลด และ Report'],['d2','DWG ชุดแบบ 2 มิติ','ทุกแผ่น แยกเลเยอร์ หน่วย มม.'],['d3','DWG 3 มิติ','ผิว 3DFACE แยกเลเยอร์'],['skp','SketchUp (.skp)','SketchUp 2021 ขึ้นไป แยก Group และ Tag'],['jpg','ภาพหน้าจอ (.jpg)','มุมมองปัจจุบัน'],['json','ไฟล์งาน (.json)','สำรองและเปิดแก้ต่อใน Build']].map(([k,n,d])=>`<button data-e="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>${close}`);
- $('iJ').onchange=e=>e.target.files[0]&&importFile(e.target.files[0]);
- $('modB').querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const k=b.dataset.e,st=$('ie');if(k==='pdf'){pdfUI();return}b.disabled=true;st.textContent='กำลังสร้างไฟล์…';await new Promise(r=>setTimeout(r,30));
-  try{const f={pdf:async()=>[await BIO.toPdf(),'.pdf'],d2:async()=>[await BIO.toDwg('2d'),'_plan.dwg'],d3:async()=>[await BIO.toDwg('3d'),'_3D.dwg'],skp:async()=>[await BIO.toSkp(),'.skp'],jpg:async()=>[await(await fetch(BE.snapshot())).blob(),'.jpg'],json:async()=>{const d=JSON.parse(body());if(d.ref&&BE.refData())d.refData=BIO.pack(BE.refData());return[new Blob([JSON.stringify(d)],{type:'application/json'}),'.json']}}[k];const[bl,x]=await f();dl(fn()+x,bl);st.textContent='ดาวน์โหลดแล้ว'}
-  catch(x){st.textContent='สร้างไฟล์ไม่สำเร็จ: '+(x&&x.message||x)}b.disabled=false})};
+ ${close}`);
+ $('iJ').onchange=e=>e.target.files[0]&&importFile(e.target.files[0])};
+// ===== ส่งออก: 2D / 3D / ส่งไป Airflow =====
+const EX={d2:[['pdf','PDF','ชุดแบบ A3 เลือกแผ่นและดูตัวอย่างก่อน'],['dwg2','DWG','เปิดแก้ใน AutoCAD ทุกแผ่น แยกเลเยอร์ (มม.)'],['dxf2','DXF','เปิดได้ทุกโปรแกรม CAD แยกเลเยอร์ (มม.)'],['png','PNG','รูปแผ่นแบบ ใส่สไลด์หรือส่งไลน์'],['svg','SVG','ภาพลายเส้น ขยายไม่แตก']],
+ d3:[['skp','SKP','SketchUp 2021 ขึ้นไป แยก Group และ Tag'],['dwg3','DWG 3D','เปิดใน AutoCAD ผิว 3 มิติแยกเลเยอร์'],['glb','GLB','ดูใน PowerPoint, Windows, Blender'],['dae','DAE','SketchUp รุ่นเก่าและโปรแกรม 3D อื่น'],['dxf3','DXF 3D','โปรแกรม CAD อื่น แยกเลเยอร์ (มม.)'],['obj','OBJ','Blender, 3ds Max (ได้ zip พร้อมสี)'],['stl','STL','พิมพ์ 3 มิติ ไม่มีสี'],['png3','PNG','รูป 3D มุมที่กำลังดูอยู่']]};
+const ex={tab:'d2',d2:'pdf',d3:'skp',arch:1,mep:1,eq:1,furn:1,sh:['plan']};try{Object.assign(ex,JSON.parse(localStorage.getItem('eb_exp')||'{}'))}catch(e){}
+function expUI(tab){if(tab)ex.tab=tab;try{localStorage.setItem('eb_exp',JSON.stringify(ex))}catch(e){}const S=BE.get(),t=ex.tab,f=ex[t],seg=`<div class="seg" role="group" aria-label="เลือกปลายทาง">${[['d2','2D แบบแปลน'],['d3','3D โมเดล'],['af','ส่งไป Airflow']].map(([k,n])=>`<button data-ex="${k}" aria-pressed="${k===t}">${n}</button>`).join('')}</div>`,json='<button id="exJ">ไฟล์งาน Build (.json)</button>';
+ if(t==='af'){const rs=S.items.filter(i=>i.type==='room'&&i.st!=='demo');modal(`<h2>ส่งออก</h2>${seg}<p>สร้างเป็นโปรเจกต์ใหม่ใน airflow.econovaengineer.com ด้วยบัญชีเดียวกันนี้ เพื่อจำลองลมต่อ</p>${rs.length?`<label>ห้องที่ส่ง${S.fl?' (ชั้นที่กำลังเปิดอยู่)':''}<select id="exR">${rs.length>1?'<option value="">ทุกห้องในชั้นนี้</option>':''}${rs.map(r=>`<option value="${esc(r.id)}">${esc(r.name||BLIB.rooms[r.cls].name)}</option>`).join('')}</select></label>`:''}<label>ชื่อโปรเจกต์ใน Airflow<input id="exN" maxlength="120" value="${esc(S.name)}"></label><p class="note" id="exI"></p><div class="row"><button class="pri" id="exA">ส่งไป Airflow</button>${close}</div><p id="ie" role="status"></p><p class="note">สร้างงานใหม่ทุกครั้ง ไม่ทับงานเดิม · แรงดันพัดลม (ESP) จำนวนคน และโหลดความร้อนเป็นค่าตั้งต้น ต้องตรวจใน Airflow ก่อนใช้ผล · ท่อที่เปลี่ยนระดับจะใช้ระดับของช่วงที่ยาวที่สุด</p>`);
+  const cv=()=>BAIR.to(BE.get(),$('exR')?$('exR').value:'',$('exN').value.trim()||S.name),inf=()=>{try{const q=cv(),n=q.T;$('exI').textContent=`จะส่ง: ห้อง ${q.S.room.W} × ${q.S.room.L} × ${q.S.room.H} ม. · หัวจ่าย ${n.sup} · ลมกลับ/ดูดทิ้ง ${n.ret} · ท่อ ${n.duct} เส้น · เครื่อง ${n.eq}`+(q.warn.length?' · หมายเหตุ: '+q.warn.join(' / '):'');$('exA').disabled=false}catch(x){$('exI').textContent=x.message;$('exA').disabled=true}};inf();if($('exR'))$('exR').onchange=inf;
+  $('exA').onclick=()=>need(async()=>{const b=$('exA'),m=$('ie');b.disabled=true;m.className='';m.textContent='กำลังส่ง…';try{const q=cv(),{data,error}=await sb.from('airflow_projects').insert({name:q.S.name,data:q.S,owner_name:ME.name}).select('id').single();if(error)throw new Error(/row-level|42501|permission/i.test(error.message+error.code)?'บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้ Airflow ให้ผู้ดูแลเปิดสิทธิ์ก่อน':error.message);m.innerHTML=`ส่งแล้ว <a href="https://airflow.econovaengineer.com/" target="_blank" rel="noopener">เปิด Airflow</a> แล้วกด "เปิดโปรเจกต์" เลือก “${esc(q.S.name)}”`}catch(x){m.className='err';m.textContent='ส่งไม่สำเร็จ: '+(x.message||x)}b.disabled=false})}
+ else{const ck=(k,n)=>`<label class="ck"><input type="checkbox" data-xk="${k}"${ex[k]?' checked':''}> ${n}</label>`,sh=t==='d2'&&['png','svg'].includes(f);
+  modal(`<h2>ส่งออก</h2>${seg}<div class="dl" role="radiogroup">${EX[t].map(([k,n,d])=>`<button role="radio" data-e="${k}" aria-checked="${k===f}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>${t==='d3'&&!['skp','dwg3','png3'].includes(f)?`<h3>สิ่งที่จะรวม</h3><div class="row">${ck('arch','พื้นและผนัง')}${ck('mep','ท่อและราง')}${ck('eq','อุปกรณ์งานระบบ')}${ck('furn','เฟอร์นิเจอร์และเครื่องจักร')}</div>`:''}${sh?`<h3>แผ่นที่ต้องการ</h3><div class="fg">${BPDF.SHEETS.map(([k,n,c])=>`<label class="ck"><input type="checkbox" data-xs="${k}"${ex.sh.includes(k)?' checked':''}> ${esc(n)} <small>${c}</small></label>`).join('')}</div>`:''}<div class="row" style="margin-top:10px"><button class="pri" id="exD">${f==='pdf'&&t==='d2'?'เลือกแผ่นและดาวน์โหลด PDF':'ดาวน์โหลด '+EX[t].find(q=>q[0]===f)[1]}</button>${json}${close}</div><p id="ie" role="status"></p>`);
+  const M=$('modB');M.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{ex[t]=b.dataset.e;expUI()});M.querySelectorAll('[data-xk]').forEach(c=>c.onchange=()=>{ex[c.dataset.xk]=c.checked?1:0});M.querySelectorAll('[data-xs]').forEach(c=>c.onchange=()=>{ex.sh=[...M.querySelectorAll('[data-xs]:checked')].map(q=>q.dataset.xs)});
+  const go=(b,mk)=>async()=>{const m=$('ie');b.disabled=true;m.className='';m.textContent='กำลังสร้างไฟล์…';await new Promise(r=>setTimeout(r,30));try{const[bl,x]=await mk();dl(fn()+x,bl);m.textContent=`ดาวน์โหลดแล้ว (${fmt(bl.size/1048576,1)} MB)`}catch(x){m.className='err';m.textContent='สร้างไฟล์ไม่สำเร็จ: '+(x&&x.message||x)}b.disabled=false};
+  $('exD').onclick=f==='pdf'&&t==='d2'?pdfUI:go($('exD'),async()=>f==='dwg2'?[await BIO.toDwg('2d'),'_plan.dwg']:f==='dwg3'?[await BIO.toDwg('3d'),'_3D.dwg']:f==='skp'?[await BIO.toSkp(),'.skp']:f==='png3'?[await(await fetch(BE.shot('cur',2400,1500,{real:BE.fx.RL.on}).url)).blob(),' 3D.png']:BEXP.make(f,sh?{on:ex.sh}:ex));
+  $('exJ').onclick=go($('exJ'),async()=>{const d=JSON.parse(body());if(d.ref&&BE.refData())d.refData=BIO.pack(BE.refData());return[new Blob([JSON.stringify(d)],{type:'application/json'}),'.json']})}
+ $('modB').querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>expUI(b.dataset.ex))}
+$('bExp').onclick=()=>expUI();
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&ME){if($('mod').hidden||!$('ie'))$('bMore').click();importFile(f)}});
 addEventListener('beforeunload',e=>{keep();if(dirty())e.preventDefault()});
 
