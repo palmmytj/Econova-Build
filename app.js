@@ -259,13 +259,21 @@
     return xy;
   }
 
-  // ---------- ซูมตามตำแหน่งเมาส์: จุดใต้เมาส์อยู่ที่เดิมบนจอ ----------
+  // ---------- ซูมตามตำแหน่งเมาส์/นิ้ว: จุดที่ชี้อยู่ที่เดิมบนจอ ----------
+  const seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  // จุดในโมเดลที่ชี้อยู่ มองทะลุกระจก/ผนังโปร่ง · ชี้ที่ว่างให้ใช้ระยะของโมเดล ไม่พุ่งไปพื้นไกล ๆ
+  function aim() { const v = new THREE.Vector3(), L = ray.intersectObjects(world.children, true).filter(q => { const m = q.object.material; return !q.object.isLine && !q.object.userData.ground && seen(q.object) && !(m && !Array.isArray(m) && m.transparent && m.opacity < .5); }), far = cam.position.distanceTo(ctl.target); if (L[0]) return L[0].point.clone(); const g = ray.ray.intersectPlane(ground, v), d = g ? Math.min(v.distanceTo(cam.position), far * 1.15) : far; return ray.ray.at(Math.max(.6, d), new THREE.Vector3()); }
+  function zoomTo(P, k) { if (k > 1 && cam.position.distanceTo(ctl.target) > 1500) return; cam.position.sub(P).multiplyScalar(k).add(P); ctl.target.sub(P).multiplyScalar(k).add(P); if (cam.position.distanceTo(ctl.target) < .5) ctl.target.copy(cam.position).addScaledVector(cam.getWorldDirection(new THREE.Vector3()), .5); }
   cv.addEventListener('wheel', e => { e.preventDefault(); e.stopImmediatePropagation(); const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), k = Math.pow(1.0016, Math.max(-240, Math.min(240, px))); setMouse(e);
     if (cam === ortho) { const a = new THREE.Vector3(mouse.x, mouse.y, 0).unproject(cam); cam.zoom = Math.max(.05, Math.min(400, cam.zoom / k)); cam.updateProjectionMatrix(); const b = new THREE.Vector3(mouse.x, mouse.y, 0).unproject(cam).sub(a).negate(); cam.position.add(b); ctl.target.add(b); ctl.update(); return; }
-    const h = ray.intersectObjects(world.children, true).find(q => !q.object.isLine), v = new THREE.Vector3(); let P = h ? h.point : ray.ray.intersectPlane(ground, v) && v.distanceTo(cam.position) < 1500 ? v : ray.ray.at(cam.position.distanceTo(ctl.target), v); const D = P.distanceTo(cam.position), mv = ray.ray.direction.clone();
-    if (k < 1 && D < .6) { mv.multiplyScalar(.25); cam.position.add(mv); ctl.target.add(mv); } // ชิดผิวแล้ว: เดินผ่านเข้าไปต่อได้
-    else { if (k > 1 && cam.position.distanceTo(ctl.target) > 1500) return; P = P.clone(); cam.position.sub(P).multiplyScalar(k).add(P); ctl.target.sub(P).multiplyScalar(k).add(P); if (cam.position.distanceTo(ctl.target) < .5) ctl.target.copy(cam.position).addScaledVector(cam.getWorldDirection(new THREE.Vector3()), .5); }
-    ctl.update(); }, { passive: false, capture: true });
+    const P = aim(); if (k < 1 && P.distanceTo(cam.position) < .6) { const mv = ray.ray.direction.clone().multiplyScalar(.25); cam.position.add(mv); ctl.target.add(mv); } // ชิดผิวแล้ว: เดินผ่านเข้าไปต่อได้
+    else zoomTo(P, k); ctl.update(); }, { passive: false, capture: true });
+  // สองนิ้ว: ถ่างหุบเพื่อซูมตรงกลางนิ้ว ลากพร้อมกันเพื่อเลื่อน
+  let pin = null; const two = e => { const [a, b] = e.touches; return { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2, d: Math.max(8, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) }; };
+  cv.addEventListener('touchmove', e => { if (e.touches.length !== 2 || !ctl.enabled || dragging) { pin = null; return; } e.preventDefault(); e.stopImmediatePropagation(); const t = two(e); if (!pin) { setMouse(t); pin = { d: t.d, P: cam === ortho ? new THREE.Vector3(mouse.x, mouse.y, 0).unproject(cam) : aim() }; return; }
+    const k = pin.d / t.d, P = pin.P; pin.d = t.d; if (cam === ortho) { cam.zoom = Math.max(.05, Math.min(400, cam.zoom / k)); cam.updateProjectionMatrix(); setMouse(t); const m = new THREE.Vector3(mouse.x, mouse.y, 0).unproject(cam).sub(P).negate(); m.y = 0; cam.position.add(m); ctl.target.add(m); }
+    else { if (k > 1 || P.distanceTo(cam.position) > .6) zoomTo(P, k); setMouse(t); const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(new THREE.Vector3()), P), q = ray.ray.intersectPlane(pl, new THREE.Vector3()); if (q) { q.sub(P).negate(); cam.position.add(q); ctl.target.add(q); } } ctl.update(); }, { passive: false, capture: true });
+  for (const n of ['touchstart', 'touchend', 'touchcancel']) cv.addEventListener(n, () => { pin = null; }, { passive: true, capture: true });
   function focusSel() { const o = []; if (sel) world.children.forEach(g => { let y = null; g.traverse(n => { if (!y && (n.userData.id === sel || n.userData.oid === sel)) y = n; }); if (y) o.push(y.userData.oid === sel ? y : g); }); if (!o.length) return; const b = new THREE.Box3(); o.forEach(g => b.expandByObject(g)); const c = b.getCenter(new THREE.Vector3()), r = Math.max(.3, b.getSize(new THREE.Vector3()).length() / 2), d = cam.position.clone().sub(ctl.target).normalize(); ctl.target.copy(c); if (cam === ortho) { cam.position.set(c.x, cam.position.y, c.z + .001); cam.zoom = Math.min(400, (ortho.top - ortho.bottom) / (r * 4)); cam.updateProjectionMatrix(); } else cam.position.copy(c).addScaledVector(d, r * 3.2); ctl.update(); }
 
   // ---------- picking ----------
