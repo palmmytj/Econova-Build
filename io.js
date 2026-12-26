@@ -2,7 +2,7 @@
 (function () {
   const LIB = window.BLIB, BE = window.BE, r2 = v => Math.round(v * 100) / 100, IN = 39.37007874;
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-  const V = '?v=15';
+  const V = '?v=16';
   const script = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('โหลดตัวอ่านไฟล์ไม่ได้ ตรวจอินเทอร์เน็ต')); document.head.appendChild(s); });
 
   // ================= นำเข้า =================
@@ -244,7 +244,7 @@
 
   function walls() { const S = BE.get(), m = S.ref, d = BE.refData(); if (!m || !d) return { list: [], total: 0 }; const k = m.scale || 1;
     if (d.prims) { // ลองตัดหลายระดับแล้วใช้ระดับที่ได้ความยาวผนังมากที่สุด
-      let best = { list: [], total: 0 }, bl = 0; const T = d.tall || 3; for (let i = 1; i < 10; i++) { const r = detectWalls(slice(d.prims, T * i / 10 + .013), null, new Set(), k, S.site.H), l = r.list.reduce((s, w) => s + (w.type === 'wall' ? Math.hypot(w.x2 - w.x1, w.y2 - w.y1) : 0), 0); if (l > bl * 1.05) { bl = l; best = r; } } return best; }
+      let best = { list: [], total: 0 }, bl = 0, pr = d.prims.filter(p => p.l === undefined || !(m.off || []).includes(p.l)), y0 = 0, T = d.tall || 3, au = '', WH = S.site.H; const wl = pr.filter(p => p.l !== undefined && /wall|partition|isowall|ผนัง|กำแพง/i.test(d.layers[p.l].name)); if (wl.length) { pr = wl; au = [...new Set(wl.map(p => d.layers[p.l].name))].join(', '); y0 = 1e9; T = -1e9; for (const p of wl) for (let i = 1; i < p.pos.length; i += 3) { y0 = Math.min(y0, p.pos[i]); T = Math.max(T, p.pos[i]); } T -= y0; WH = Math.round(T * k * 100) / 100; } for (let i = 1; i < 10; i++) { const r = detectWalls(slice(pr, y0 + T * i / 10 + .013), null, new Set(), k, WH), l = r.list.reduce((s, w) => s + (w.type === 'wall' ? Math.hypot(w.x2 - w.x1, w.y2 - w.y1) : 0), 0); if (l > bl * 1.05) { bl = l; best = r; } } if (au) best.auto = au; return best; }
     let sg = d.segs, sl = d.sl; const c = m.crop; if (c) { const a = [], b = []; for (let i = 0; i < sl.length; i++) { const x = (sg[i * 4] + sg[i * 4 + 2]) / 2 * k + (m.x || 0), y = (sg[i * 4 + 1] + sg[i * 4 + 3]) / 2 * k + (m.y || 0); if (x >= c[0] && x <= c[2] && y >= c[1] && y <= c[3]) { a.push(sg[i * 4], sg[i * 4 + 1], sg[i * 4 + 2], sg[i * 4 + 3]); b.push(sl[i]); } } sg = a; sl = b; }
     let off = m.off, auto = ''; if (!off && d.layers.length > 1) { const w = d.layers.map((l, i) => [l.name, i]).filter(([n, i]) => /wall|partition|isowall|ผนัง|กำแพง/i.test(n) && d.sl.includes(i)); if (w.length) { off = d.layers.map((_, i) => i).filter(i => !w.some(q => q[1] === i)); auto = w.map(q => q[0]).slice(0, 4).join(', '); } }
     return { ...detectWalls(sg, sl, new Set(off || []), k, S.site.H), auto }; }

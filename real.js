@@ -57,6 +57,8 @@ vec3 hc=gl_FragColor.rgb*uExp;hc=clamp((hc*(2.51*hc+.03))/(hc*(2.43*hc+.59)+.14)
       if (a < .99) { p.roughness = .06; p.envMapIntensity = 1.5; } else if (srf) { const r = { plaster: .92, conc: .88, slab: .62, brick: .95, block: .97, panel: .42, sheet: .38, alu: .35, plank: .62, acou: .98, tile: .22, epoxy: .16, grass: 1, ground: .95, wood: .5 }; p.roughness = r[srf] ?? .8; if (srf === 'sheet') p.metalness = .35; if (srf === 'alu') p.metalness = .5; }
       else if (METAL.has(c)) { p.metalness = .78; p.roughness = .36; p.envMapIntensity = 1.15; } else if (WOOD.has(c)) { s = 'wood'; p.roughness = .5; } else if (CONC.has(c)) { s = 'conc'; p.roughness = .9; } else if (LEAF.has(c)) { s = 'leaf'; p.roughness = .85; } else if (h.l < .22) p.roughness = .5; else if (h.l > .82) p.roughness = .38; else if (h.s > .45) p.roughness = .34; else p.roughness = .46;
       return mats[id] = std(p, s); }
+    // วัสดุของแบบอ้างอิง 3 มิติที่นำเข้า (ไม่ใช้แคช เพราะถูกทิ้งเมื่อเปลี่ยนแบบ)
+    const refMat = (c, a, side) => std({ color: c, side, transparent: a < 1, opacity: a, depthWrite: a > .95, roughness: a < .95 ? .2 : .6, metalness: 0 }, '');
     const FR = { wood: .42, carpet: 1, tile: .2 };
     const floorMap = (map, k) => std({ map, color: 0xe6e6e6, roughness: /carpet|grass|turf/.test(k) ? 1 : /conc|asph|gravel|pav|wash|deck/.test(k) ? .85 : /wood|vinyl|lam|spc/.test(k) ? .42 : /epoxy|pu|marble|granit|gloss/.test(k) ? .14 : .26 }, '');
     // สีพื้นตามประเภทห้อง ลดความสดลงให้เหมือนวัสดุจริง
@@ -105,7 +107,7 @@ vec3 hc=gl_FragColor.rgb*uExp;hc=clamp((hc*(2.51*hc+.03))/(hc*(2.43*hc+.59)+.14)
       tl = 0; if (!RL.still || !okF || RL.n >= RL.max || now - t0 < 260 || document.hidden) return false; R.getDrawingBufferSize(sz); rts(sz.x, sz.y); const s = performance.now(); do { sample(cam, RL.n++, sz.x, sz.y); } while (RL.n < RL.max && performance.now() - s < 9 && RL.n % 4); if (RL.n >= Math.min(12, RL.max)) show(RL.n, RL.n >= RL.max ? 1 : .22); if (RL.n >= RL.max) rest(); return false; };
     // ภาพนิ่งคุณภาพสูง (ใช้กับรายงานและปุ่มบันทึกภาพ)
     RL.hq = (cam, w, h, n) => { ghosts(cam); if (!okF) { R.render(scene, cam); return; } rts(w, h); const gl = R.getContext(), px = new Uint8Array(4), t = performance.now(); let k = 0; while (k < n && (k < 6 || performance.now() - t < 7000)) { sample(cam, k++, w, h); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } show(k, 1); rest(); RL.n = 0; dirty = true; };
-    return Object.assign(RL, { mat, floorMap, roomFloor, wallSrf, set, base, day, after, bg, A });
+    return Object.assign(RL, { mat, refMat, floorMap, roomFloor, wallSrf, set, base, day, after, bg, A });
   }
   window.BREAL = { init };
 })();

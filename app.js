@@ -662,9 +662,9 @@
       for (let i = 0; i < REF.sl.length; i++) { const l = REF.sl[i]; if (off.has(l)) continue; let a = by.get(l); if (!a) by.set(l, a = []); const s = REF.segs, j = i * 4; a.push(s[j] * k, .03, -s[j + 1] * k, s[j + 2] * k, .03, -s[j + 3] * k); }
       for (const [l, a] of by) { const c = (REF.layers[l] || {}).c || [60, 60, 60], lum = c[0] * .3 + c[1] * .59 + c[2] * .11, d = lum > 150 ? .55 : 1; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); refGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: new THREE.Color(c[0] / 255 * d, c[1] / 255 * d, c[2] / 255 * d), transparent: true, opacity: op }))); }
     }
-    if (REF.prims) for (const p of REF.prims) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1)); g.computeVertexNormals(); const a = op * p.alpha;
-      const me = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(...p.color), side: m.name && /\.skp$/i.test(m.name) ? THREE.FrontSide : THREE.DoubleSide, transparent: a < 1, opacity: a, depthWrite: a > .95 })); me.scale.setScalar(k); refGroup.add(me); }
-    refGroup.position.set(m.x || 0, m.z || 0, -(m.y || 0));
+    if (REF.prims) for (const p of REF.prims) { if (p.l !== undefined && (m.off || []).includes(p.l)) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1)); g.computeVertexNormals(); const a = op * p.alpha;
+      const me = new THREE.Mesh(g, RL.on ? RL.refMat(new THREE.Color(...p.color), a, m.name && /\.skp$/i.test(m.name) ? THREE.FrontSide : THREE.DoubleSide) : new THREE.MeshLambertMaterial({ color: new THREE.Color(...p.color), side: m.name && /\.skp$/i.test(m.name) ? THREE.FrontSide : THREE.DoubleSide, transparent: a < 1, opacity: a, depthWrite: a > .95 })); me.receiveShadow = true; me.castShadow = a > .6; me.scale.setScalar(k); refGroup.add(me); }
+    refGroup.position.set(m.x || 0, m.z || 0, -(m.y || 0)); if (RL.on) R.shadowMap.needsUpdate = true;
   }
 
   // ---------- solids for export: world faces per item, metres, z up ----------
@@ -712,7 +712,7 @@
     setTool, fit, undo: doUndo, redo: doRedo, rebuild, props, boqRows, analyse, fmt, esc,
     zones: () => hidZ, setZones(ids) { hidZ.clear(); ids.forEach(i => hidZ.add(i)); rebuild(); },
     FL, whole: () => FL.whole(), viewAll: () => viewAll,
-    setReal(v) { RL.set(v); rebuild(); }, isReal: () => RL.on, toWall,
+    setReal(v) { RL.set(v); rebuild(); if (REF && REF.prims) drawRef(); }, isReal: () => RL.on, toWall,
     setCut(v) { cutWalls = v; rebuild(); }, setXray(v) { xray = v; rebuild(); }, setLabels(v) { showLabels = v; rebuild(); },
     onChange(f) { onChange = f; }, snapshot: () => R.domElement.toDataURL('image/jpeg', .9),
     site(k, v) { commit(); S.site[k] = v; rebuild(); }

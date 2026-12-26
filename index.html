@@ -165,26 +165,27 @@ addEventListener('load',()=>{if(window.BUILD_OK)return;let g=null;try{const c=do
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="lib.js?v=15"></script>
-<script src="models.js?v=15"></script>
-<script src="catalog.js?v=15"></script>
-<script src="catalog2.js?v=15"></script>
-<script src="catalog3.js?v=15"></script>
-<script src="openings.js?v=15"></script>
-<script src="wireway.js?v=15"></script>
-<script src="compat.js?v=15"></script>
-<script src="real.js?v=15"></script>
-<script src="app.js?v=15"></script>
-<script src="light.js?v=15"></script>
-<script src="mep.js?v=15"></script>
-<script src="report.js?v=15"></script>
-<script src="io.js?v=15"></script>
-<script src="sheets.js?v=15"></script>
-<script src="client.js?v=15"></script>
-<script src="calc.js?v=15"></script>
-<script src="house.js?v=15"></script>
-<script src="office.js?v=15"></script>
-<script src="agent.js?v=15"></script>
+<script src="lib.js?v=16"></script>
+<script src="models.js?v=16"></script>
+<script src="catalog.js?v=16"></script>
+<script src="catalog2.js?v=16"></script>
+<script src="catalog3.js?v=16"></script>
+<script src="openings.js?v=16"></script>
+<script src="wireway.js?v=16"></script>
+<script src="compat.js?v=16"></script>
+<script src="real.js?v=16"></script>
+<script src="app.js?v=16"></script>
+<script src="light.js?v=16"></script>
+<script src="mep.js?v=16"></script>
+<script src="report.js?v=16"></script>
+<script src="io.js?v=16"></script>
+<script src="dae.js?v=16"></script>
+<script src="sheets.js?v=16"></script>
+<script src="client.js?v=16"></script>
+<script src="calc.js?v=16"></script>
+<script src="house.js?v=16"></script>
+<script src="office.js?v=16"></script>
+<script src="agent.js?v=16"></script>
 <script>
 {
 const $=i=>document.getElementById(i),BE=window.BE,esc=BE.esc,fmt=BE.fmt,toast=BE.toast;
@@ -349,10 +350,10 @@ function putRef(m,data){m.id=m.id||BIO.uid();BE.setRef(m,data);BIO.idb(o=>o.put(
 let refKey='';
 function refPanel(){const m=BE.get().ref,d=BE.refData(),k=m?m.id+!!d:'';$('refBox').hidden=!m;if(k===refKey)return;refKey=k;if(!m)return;
  if(!d){$('refP').innerHTML='<p class="note">ไม่มีข้อมูลไฟล์ในเครื่องนี้ นำเข้าไฟล์เดิมอีกครั้ง</p><button id="rD" class="dang">เอาออก</button>';$('rD').onclick=()=>BE.setRef(null);return}
- const pdf=!!d.img,ls=d.segs&&!pdf?d.layers.map((l,i)=>[l,i]).filter(([,i])=>d.sl.includes(i)):[];
+ const pdf=!!d.img,ls=d.segs&&!pdf?d.layers.map((l,i)=>[l,i]).filter(([,i])=>d.sl.includes(i)):d.prims&&d.layers.length>1?d.layers.map((l,i)=>[l,i]):[];
  $('refP').innerHTML=`<p class="note"><b>${esc(m.name)}</b><br><span id="rS"></span></p><label class="ck"><input type="checkbox" id="rV"${m.vis===false?'':' checked'}> แสดง</label><label>ความเข้ม<input type="range" id="rO" min="0.1" max="1" step="0.05" value="${m.op??.7}"></label>
  <div class="pf">${pdf?`<label>มาตราส่วน 1:<input id="rK" type="number" min="1" value="${Math.round(m.scale/.352778e-3)}"></label>`:''}<label>เลื่อน x (ม.)<input id="rX" type="number" step="0.1" value="${m.x||0}"></label><label>เลื่อน y (ม.)<input id="rY" type="number" step="0.1" value="${m.y||0}"></label></div>
- <div class="row"><button id="rC">เทียบระยะจริง</button>${ls.length?`<button id="rB">${m.crop?"ใช้ทั้งแบบ":"เลือกเฉพาะบริเวณ"}</button>`:""}</div>${ls.length?`<p class="note" style="margin-top:10px">เลเยอร์ที่แสดงและใช้หาผนัง</p><div class="row"><button id="lA">ทั้งหมด</button><button id="lN">ไม่เลือก</button><button id="lW">เฉพาะผนัง</button></div><div class="lay">${ls.map(([l,i])=>`<label class="ck"><input type="checkbox" data-l="${i}"${(m.off||[]).includes(i)?'':' checked'}><i style="background:rgb(${l.c.map(Number).join()})"></i>${esc(l.name)}</label>`).join('')}</div>`:''}
+ <div class="row"><button id="rC">เทียบระยะจริง</button>${ls.length&&d.segs?`<button id="rB">${m.crop?"ใช้ทั้งแบบ":"เลือกเฉพาะบริเวณ"}</button>`:""}</div>${ls.length?`<p class="note" style="margin-top:10px">เลเยอร์ที่แสดงและใช้หาผนัง</p><div class="row"><button id="lA">ทั้งหมด</button><button id="lN">ไม่เลือก</button><button id="lW">เฉพาะผนัง</button></div><div class="lay">${ls.map(([l,i])=>`<label class="ck"><input type="checkbox" data-l="${i}"${(m.off||[]).includes(i)?'':' checked'}><i style="background:rgb(${l.c.map(Number).join()})"></i>${esc(l.name)}</label>`).join('')}</div>`:''}
  <button id="rW" class="pri" style="width:100%;margin-top:8px">สร้างผนัง 3 มิติจากเส้นในแบบ</button><p class="note">หาเส้นคู่ขนานห่าง 4–35 ซม. ต้องตรวจผลและแก้เพิ่มเอง</p><button id="rD" class="dang">เอาแบบอ้างอิงออก</button>`;
  const inf=()=>{$('rS').textContent=`ขนาดแบบ ${fmt(d.w*(m.scale||1),2)} × ${fmt(d.h*(m.scale||1),2)} ม.${d.tall?` สูง ${fmt(d.tall*m.scale,2)} ม.`:''}`},up=()=>{inf();BE.drawRef();keep()};inf();
  $('rV').onchange=e=>{m.vis=e.target.checked;up()};$('rO').oninput=e=>{m.op=+e.target.value;up()};$('rX').onchange=e=>{m.x=+e.target.value||0;up()};$('rY').onchange=e=>{m.y=+e.target.value||0;up()};
@@ -368,13 +369,13 @@ async function importFile(file,page){const ex=(file.name.split('.').pop()||'').t
  if(file.size>120e6){st('ไฟล์ใหญ่เกิน 120 MB');return}
  try{st('กำลังอ่านไฟล์…');const buf=await file.arrayBuffer();let r;
   if(ex==='json'){const d=JSON.parse(new TextDecoder().decode(buf));if(!Array.isArray(d.items)||!d.site)throw new Error('ไฟล์นี้ไม่ใช่ไฟล์งานของ Build');if(!leave())return;load(d);PID=null;base=null;saved='';keep();modal('');return}
-  if(ex==='pdf')r=await BIO.readPdf(buf,page);else if(ex==='dwg'||ex==='dxf')r=await BIO.readCad(buf,file.name,st);else if(ex==='skp')r=await BIO.readSkp(buf);else throw new Error('รองรับ .pdf .dwg .dxf .skp และ .json');
+  if(ex==='pdf')r=await BIO.readPdf(buf,page);else if(ex==='dwg'||ex==='dxf')r=await BIO.readCad(buf,file.name,st);else if(ex==='skp')r=await BIO.readSkp(buf);else if(ex==='dae'){await new Promise(q=>setTimeout(q,30));r=BDAE.readDae(buf)}else throw new Error('รองรับ .pdf .dwg .dxf .skp .dae และ .json');
   if(r.pages>1&&!page){modal(`<h2>เลือกหน้า</h2><form id="pf"><label>PDF นี้มี ${r.pages} หน้า ต้องการหน้าที่<input id="pn" type="number" min="1" max="${r.pages}" value="1"></label><p class="err" id="ie"></p><button class="pri">นำเข้า</button></form>`,1);$('pf').onsubmit=e=>{e.preventDefault();importFile(file,+$('pn').value||1)};return}
   const blank=!BE.get().items.length;if(!blank&&confirm('เริ่มโปรเจกต์ใหม่จากไฟล์นี้ไหม (กดยกเลิก = วางเป็นแบบอ้างอิงในโปรเจกต์ปัจจุบัน)')){if(!leave())return;PID=null;base=null;BE.template('blank');BE.get().name=file.name.replace(/\.[^.]+$/,'');saved=''}
   BE.get().site.grid=Math.min(BE.get().site.grid,.1);const m={name:file.name+(r.pages>1?` หน้า ${r.page}`:''),kind:r.kind,scale:r.scale,x:0,y:0,op:r.kind==='skp'?1:.7};fitSite(m,r.data);putRef(m,r.data);modal('');BE.fit(r.kind==='skp'?'iso':'top');
   toast(r.kind==='pdf'?'นำเข้าแล้ว ตั้งมาตราส่วนหรือกด "เทียบระยะจริง" ก่อนสร้างผนัง':'นำเข้าแล้ว ปรับได้ที่แผง "แบบอ้างอิง"')}
  catch(x){st('อ่านไฟล์ไม่สำเร็จ: '+(x&&x.message||x))}}
-$('bMore').onclick=()=>{modal(`<h2>นำเข้าไฟล์</h2><div id="drop"><label>เลือกไฟล์ .pdf .dwg .dxf .skp หรือไฟล์งาน .json<input type="file" id="iJ" accept=".pdf,.dwg,.dxf,.skp,.json"></label><p class="note">ไฟล์ถูกอ่านในเครื่องของคุณ แล้ววางเป็นแบบอ้างอิงให้สร้างผนังหรือเขียนทับต่อได้</p></div><p class="err" id="ie" role="status"></p>
+$('bMore').onclick=()=>{modal(`<h2>นำเข้าไฟล์</h2><div id="drop"><label>เลือกไฟล์ .pdf .dwg .dxf .skp .dae หรือไฟล์งาน .json<input type="file" id="iJ" accept=".pdf,.dwg,.dxf,.skp,.dae,.json"></label><p class="note">ไฟล์ถูกอ่านในเครื่องของคุณ แล้ววางเป็นแบบอ้างอิงให้สร้างผนังหรือเขียนทับต่อได้</p></div><p class="err" id="ie" role="status"></p>
  <h2>ดาวน์โหลด</h2><div class="dl">${[['pdf','PDF ชุดแบบ A3','แปลนแยกระบบ ภาพ 3 มิติ SLD ตารางโหลด และ Report'],['d2','DWG ชุดแบบ 2 มิติ','ทุกแผ่น แยกเลเยอร์ หน่วย มม.'],['d3','DWG 3 มิติ','ผิว 3DFACE แยกเลเยอร์'],['skp','SketchUp (.skp)','SketchUp 2021 ขึ้นไป แยก Group และ Tag'],['jpg','ภาพหน้าจอ (.jpg)','มุมมองปัจจุบัน'],['json','ไฟล์งาน (.json)','สำรองและเปิดแก้ต่อใน Build']].map(([k,n,d])=>`<button data-e="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>${close}`);
  $('iJ').onchange=e=>e.target.files[0]&&importFile(e.target.files[0]);
  $('modB').querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{const k=b.dataset.e,st=$('ie');if(k==='pdf'){pdfUI();return}b.disabled=true;st.textContent='กำลังสร้างไฟล์…';await new Promise(r=>setTimeout(r,30));
